@@ -155,7 +155,7 @@ class CustomEnvironmentalProvider(EnvironmentalDataProvider):
             }
 
 
-    def initialize(self, ctx: InitContext):
+    def initialize(self, state, cfg):
         """
         Load and resample environmental data from CSV file.
 
@@ -175,7 +175,6 @@ class CustomEnvironmentalProvider(EnvironmentalDataProvider):
         KeyError
             If required columns are missing from the CSV file.
         """
-        state = ctx.state
 
         if self.raw_data is None:
             self.raw_data = pd.read_csv(self.csv_path, parse_dates=["datetime"])
@@ -183,7 +182,7 @@ class CustomEnvironmentalProvider(EnvironmentalDataProvider):
         if self.column_names is not None:
             self.raw_data.rename(columns = self.column_names)
 
-        target_freq = f"{int(ctx.state.time_step)}s"
+        target_freq = f"{int(state.time_step)}s"
 
         for col in self.raw_data.columns:
 

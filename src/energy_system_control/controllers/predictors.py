@@ -32,17 +32,19 @@ class Predictor(ABC):
     def update(self):
         return None
     
-    @abstractmethod
     def predict(
         self,
-        horizon: float,  # In seconds
-        state: SimulationState
+        horizon_h: float,  # In seconds
+        state: SimulationState,
+        time_step_prediction_h: float | None = None
     ) -> np.array:
         """
         Return predictions from (now, now+horizon] on a dt grid.
 
         Output: DataFrame indexed by target timestamps, columns = variables.
         """
+        if horizon_h > self.prediction_horizon_h:
+            raise ValueError("Prediction horizon mismatch")
 
     def adjust_prediction_to_timestep(self, prediction_raw, time_step_prediction_h):
         """
@@ -134,6 +136,7 @@ class OfflineForecastPredictor(Predictor):
         self.valid_level = valid_level
         self.align = align
         self.dt_native_s = self.forecast_df.index.get_level_values(valid_level).to_series().diff().median().seconds
+        
 
 
     def _select_issue_time(self, now: pd.Timestamp) -> pd.Timestamp:
@@ -163,7 +166,7 @@ class OfflineForecastPredictor(Predictor):
 
     def predict(
         self,
-        horizon: float,  # In seconds
+        horizon_h: float,
         state: SimulationState,
         time_step_prediction_h: float | None = None
     ) -> np.array:
@@ -193,13 +196,17 @@ class OfflineForecastPredictor(Predictor):
         ValueError
             If the forecast run does not cover the requested horizon with the specified time step.
         """
-        
+        # Determine forecast horizon
+        idx = pd.IndexSlice
+        temp = self.forecast_df.loc[idx[self.forecast_df.index.levels[0][0], :], :]
+        self.prediction_horizon_h = (temp.index[-1][1] - temp.index[-1][0]).total_seconds() / 3_600
+        super().predict(horizon_h, state, time_step_prediction_h)
         # Determine best time for prediction
         now = state.simulation_start_datetime + pd.Timedelta(seconds=state.time)
         issue = self._select_issue_time(now)
         # Build target grid: (now, now+horizon] at dt
         start = now + pd.to_timedelta(state.time_step, 'second')
-        end = now + pd.to_timedelta(horizon, 'hours')
+        end = now + pd.to_timedelta(horizon_h, 'hours')
         target_index = pd.date_range(start=start, end=end, freq=pd.to_timedelta(state.time_step, 'second'))
         # Slice forecast run
         run = self.forecast_df.xs(issue, level=self.issue_level)
@@ -309,7 +316,7 @@ class DailyProfilePredictor(Predictor):
         self.original_frequency = self.profile.index.to_series().diff().median()
         super().__init__(name = name, variable_to_predict=variable_to_predict)
         
-    def predict(self, horizon, state):
+    def predict(self, horizon_h, state, time_step_prediction_h: float | None = None):
         """
         Return predictions from (now, now+horizon] on a dt grid.
 
@@ -325,6 +332,7 @@ class DailyProfilePredictor(Predictor):
         np.array
             A Numpy array containing the predictions for the specified variable over the prediction horizon.
         """
+        super().predict(horizon_h, state, time_step_prediction_h)
         # Determine the current time
         if state.simulation_start_datetime is None:
             raise(ValueError("Simulation start datetime not set in state."))
@@ -332,18 +340,18 @@ class DailyProfilePredictor(Predictor):
 
         # Build target grid: (now, now+horizon] at dt
         start = now  #  + pd.to_timedelta(state.time_step, 'second')
-        end = now + pd.to_timedelta(horizon, 'hours')
+        end = now + pd.to_timedelta(horizon_h, 'hours')
         target_index = pd.date_range(start=start, end=end, freq=pd.to_timedelta(state.time_step, 'second'))
 
         # Repeat the daily profile to cover the prediction horizon
         profile_start = start.normalize()
-        profile_repeated = pd.concat([self.profile] * (int(horizon * 3600 / (state.time_step * (self.profile.index[-1] - self.profile.index[0]))) + 1))
+        profile_repeated = pd.concat([self.profile] * (int(horizon_h * 3600 / (state.time_step * (self.profile.index[-1] - self.profile.index[0]))) + 1))
 
         # Align the repeated profile to the target index
         profile_repeated.index = pd.date_range(start=profile_start, periods=len(profile_repeated), freq=pd.to_timedelta(self.original_frequency, 'second'))
         profile_repeated = profile_repeated.reindex(target_index, method='ffill')
 
-        return profile_repeated[self.variable_to_predict].values[:int(horizon * 3600 / state.time_step)]
+        return profile_repeated[self.variable_to_predict].values[:int(horizon_h * 3600 / state.time_step)]
 
     def check_raw_profile(self, profile):
         assert profile.index.min() == 0.0
@@ -371,12 +379,13 @@ class PerfectTimeSeriesPredictor(Predictor):
 
     def predict(
         self,
-        horizon: float,
+        horizon_h: float,
         state: SimulationState,
         time_step_prediction_h: float | None = None,
     ) -> np.ndarray:
+        super().predict(horizon_h, state, time_step_prediction_h)
         """Return source data averaged over the requested prediction time step."""
-        prediction_at_simulation_time_step = self.data[state.time_id: np.where(state.time_vector_for_prediction == state.time + horizon*3600)[0][0]]
+        prediction_at_simulation_time_step = self.data[state.time_id: np.where(state.time_vector_for_prediction == state.time + horizon_h*3600)[0][0]]
         prediction = self.adjust_prediction_to_timestep(prediction_at_simulation_time_step, time_step_prediction_h)
         return prediction
 
@@ -651,8 +660,7 @@ class MLBasedPredictor(Predictor):
 
     def predict(self, horizon_h: float, state: SimulationState, time_step_prediction_h: float | None = None):
 
-        if horizon_h != self.prediction_horizon_h:
-            raise ValueError("Prediction horizon mismatch")
+        super().predict(horizon_h, state, time_step_prediction_h)
 
         self.update(state.time)
 
@@ -775,11 +783,7 @@ class AutocorrPredictor(Predictor):
         np.ndarray
             Predicted values for each step in the horizon.
         """
-        if horizon_h != self.prediction_horizon_h:
-            raise ValueError(
-                f"Prediction horizon mismatch: requested {horizon_h}, "
-                f"model uses {self.prediction_horizon_h}"
-            )
+        super().predict(horizon_h, state, time_step_prediction_h)
 
         # append latest measurement
         self.update(state.time)
@@ -938,8 +942,7 @@ class ProfileARPredictor(Predictor):
 
     def predict(self, horizon_h: float, state, time_step_prediction_h: float | None = None):
 
-        if horizon_h != self.prediction_horizon_h:
-            raise ValueError("Prediction horizon mismatch")
+        
 
         self.update(state.time)
 
