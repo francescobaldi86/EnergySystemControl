@@ -55,14 +55,14 @@ class TestElectricPowerSensor:
         ]
         
         sensors = [
-            esc.ElectricPowerSensor('pv_power_sensor', 'inverter_PV_input_port_0'),
+            esc.ElectricPowerSensor('pv_power_sensor', 'inverter_PV_input_port'),
             esc.ElectricPowerSensor('grid_power_sensor', 'inverter_grid_input_port'),
             esc.ElectricPowerSensor('ess_power_sensor', 'inverter_ESS_port'),
             esc.SOCSensor('battery_SOC_sensor', 'battery'),
         ]
         
         connections = [
-            ('inverter_PV_input_port_0', 'pv_panels_electricity_port'),
+            ('inverter_PV_input_port', 'pv_panels_electricity_port'),
             ('inverter_ESS_port', 'battery_electricity_port'),
             ('inverter_grid_input_port', 'electric_grid_electricity_port'),
         ]

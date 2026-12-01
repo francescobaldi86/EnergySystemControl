@@ -10,7 +10,7 @@ from .components.composite_components.batteries import LithiumIonBattery, Batter
 from .components.explicit_components.demands import ConstantPowerDemand, ElectricityDemand, HotWaterDemand
 from .components.grids.grids import ElectricityGrid, ColdWaterGrid, GasGrid
 from .components.composite_components.inverters import Inverter
-from .components.controlled_components.other_heat_sources import ResistanceHeater
+from .components.controlled_components.other_heat_sources import ResistanceHeater, GasBoiler
 from .components.controlled_components.heat_pumps import HeatPumpConstantEfficiency, HeatPumpLorentzEfficiency, HeatPump
 from .components.controlled_components.combustion_engine import InternalCombustionEngine
 from. components.controlled_components.emergency_flare import EmergencyFlare
@@ -25,6 +25,7 @@ __all__ = [
     "PVpanel", "PVpanelFromPVGISData", "PVpanelFromData", "PVpanelFromPVGIS", "ConstantPowerProducer", "AnaerobicDigester",
     "HotWaterStorage", "LithiumIonBattery", "MultiNodeHotWaterTank", "BiogasStorage","Battery", "LeadAcidBattery",
     "HotWaterDemand", "ThermalLoss", "ConstantPowerDemand", "ElectricityDemand",
+    "GasBoiler",
     "ResistanceHeater", "BalancingUtility", "ColdWaterGrid", "GenericUtility", "Inverter", "ElectricityGrid",
     "HeatPumpLorentzEfficiency", "HeatPumpConstantEfficiency", "HeatPump", "Bus",
     "HeaterControllerWithBandwidth", "ChargeController", "BiogasEngineRuleBasedController",

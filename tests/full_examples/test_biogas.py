@@ -1,4 +1,6 @@
 import energy_system_control as esc
+from energy_system_control.controllers.base import Controller
+from energy_system_control.components.base import ControlledComponent
 import pandas as pd
 import matplotlib.pyplot as plt 
 import numpy as np 
@@ -16,11 +18,17 @@ def test_biogas_1():
         # Domanda di acqua calda sanitaria
         esc.HotWaterDemand.from_iea(name="demand_DHW",reference_temperature=40,profile_name="M",),
         # Produzione di biogas
-        esc.AnaerobicDigesterFromData(name="anaerobic_digester", data_path=__DATA__, filename="biogas_data.csv"),
+        esc.AnaerobicDigester.from_csv(
+            name="anaerobic_digester", 
+            path=os.path.join(__DATA__, 'Lampedusa', "biogas_data_simulated_Lampedusa.csv"), 
+            time_alignment = 'yearly', 
+            date_format = '%Y-%m-%d %H:%M:%S',
+            volume_flow_column_name = 'Produzione biogas [l/h]',
+            methane_fraction_column_name = 'Contenuto metano in biogas prodotto [-]'),
         # Accumulo di biogas con dati temporali
-        esc.BiogasStorage(name="biogas_storage",capacity=100.0,initial_ch4_mass=0.0,initial_co2_mass=0.0),
+        esc.BiogasStorage(name="biogas_storage",capacity=100.0,initial_soc=0.50,initial_methane_fraction=0.6),
         # Caldaia alimentata a biogas
-        esc.BiogasBoiler(name="gas_boiler",efficiency=0.90,max_power=10.0,),
+        esc.GasBoiler(name="gas_boiler",efficiency=0.90,max_power=10.0,),
         # Accumulo di acqua calda
         esc.HotWaterStorage(name="hot_water_storage",max_temperature=80,tank_volume=200,T_0=45,convection_coefficient_losses=0.0,),
         # Rete di acqua fredda
@@ -64,11 +72,11 @@ def test_biogas_1():
 def test_biogas_2():
     components = [
         esc.ElectricityGrid(name='electric_grid'),
-        esc.AnaerobicDigester(name='biogas_producer', biogas_rate=15, methane_fraction=0.65),
+        esc.AnaerobicDigester(name='biogas_producer', constant_biogas_rate=15_000, constant_methane_fraction=0.65),
         esc.BiogasStorage(name='biogas_storage', capacity=1.0, initial_soc = 0.5, initial_methane_fraction = 0.55),
         esc.InternalCombustionEngine(name='engine', P_el_design=50.0, efficiency_el=0.38, fuel='biogas'),
         esc.ElectricityDemand.from_csv(name='demand', 
-                                       path=os.path.join(__TEST__, 'DATA', 'yearly_data_electricity_demand_15min.csv'), 
+                                       path=os.path.join(__TEST__, 'DATA', 'Lampedusa', 'yearly_data_electricity_demand_15min.csv'), 
                                        var_unit='kWh',
                                        rescale_factor = 1000, 
                                        column_name='value', 
@@ -132,11 +140,11 @@ def test_biogas_3():
         esc.PVpanelFromPVGIS(name='pv_panels_ovest', installed_power=3.6, latitude=46.216, longitude=12.215, tilt=30, azimuth = 90, years=[2023]), #pannelli fotovoltaici orientati a ovest
         esc.LeadAcidBattery(name='battery', capacity=3.18, SOC_0=0.5, SOC_min=0.3, SOC_derate=0.6, crate = 0.2),
         esc.Inverter(name='inverter', number_of_ac_output_ports=2, number_of_pv_input_ports=2),
-        esc.AnaerobicDigester(name='biogas_producer', biogas_rate=3, methane_fraction=0.65),
+        esc.AnaerobicDigester(name='biogas_producer', constant_biogas_rate=3_000, constant_methane_fraction=0.65),
         esc.BiogasStorage(name='biogas_storage', capacity=1.0, initial_soc = 0.5, initial_methane_fraction=0.55),
         esc.InternalCombustionEngine(name='backup_engine', P_el_design=30, fuel='biogas', polynomial_efficiency=True),
         esc.EmergencyFlare(name='biogas_flare', max_biogas_consumption_kW=30.0),
-        esc.ElectricityDemand.from_csv(name='demand_rifugio', path=os.path.join(__TEST__, 'DATA', 'consumi_totali_rifugio_2026.csv'),
+        esc.ElectricityDemand.from_csv(name='demand_rifugio', path=os.path.join(__TEST__, 'DATA', 'Rifugio', 'consumi_totali_rifugio_2026.csv'),
                                      var_unit='kWh', rescale_factor=0.001, column_name='Power', time_alignment='yearly', date_format='%d/%m/%Y %H:%M')
     ]
 
@@ -210,3 +218,66 @@ def test_biogas_3():
     df_ports, df_controllers, df_sensors = results.to_dataframe()
 
     assert True
+
+
+class BoilerController(Controller):
+
+    def _compute_action(self, state):
+        # Caldaia sempre accesa al 100%
+        return {k: 1.0 for k in self.controlled_component_names}
+
+class FakeHeatSink(ControlledComponent):
+
+    def __init__(self, name):
+        self.heat_input_port_name = f"{name}_heat_input_port"
+
+        super().__init__(name,{self.heat_input_port_name: "heat"})
+
+    def step(self, state, action):
+        # Il calore viene semplicemente assorbito.Non ci interessa modellare il comportamento termico:serve solo a mantenere collegata l'uscita della caldaia.
+        pass
+        
+def test_biogas_4():
+
+    components = [esc.AnaerobicDigester(name="anaerobic_digester",constant_biogas_rate=20.0, constant_methane_fraction=0.57,),
+        esc.BiogasStorage(name="biogas_storage",capacity=100.0,initial_soc=0.40,initial_methane_fraction=0.57,),
+        esc.GasBoiler( name="gas_boiler",efficiency=0.90,max_power=20.0,source_type="biogas",),FakeHeatSink(name="heat_sink"),]
+
+    controllers = [BoilerController("boiler_controller",["gas_boiler"],{},)]
+
+    sensors = [esc.SOCSensor("biogas_storage_SOC_sensor","biogas_storage",)]
+
+    connections = [("anaerobic_digester_biogas_port","biogas_storage_input",),
+        ("biogas_storage_output","gas_boiler_biogas_input_port",),
+        ("gas_boiler_heat_output_port","heat_sink_heat_input_port",),]
+
+    env = esc.Environment(components=components,controllers=controllers,sensors=sensors,connections=connections,)
+
+    sim_config = esc.SimulationConfig(simulation_end_h=168.0,time_step_h=1 / 60,)
+
+    sim = esc.Simulator(env, sim_config)
+    results = sim.run()
+
+    df_ports, df_controllers, df_sensors = results.to_dataframe()
+
+    storage = env.components["biogas_storage"]
+    digester = env.components["anaerobic_digester"]
+
+    print("\nRISULTATI FINALI")
+    print(f"SOC iniziale: {storage.SOC_0:.4%}")
+    print(f"SOC finale:   {storage.SOC:.4%}")
+    print(f"Volume finale: {storage.volume_m3:.4f} m3")
+    print(f"Massa finale: {storage.total_mass:.4f} kg")
+
+    # VERIFICHE
+    assert math.isclose(storage.SOC_0,0.4,abs_tol=1e-9,)
+    assert 0.0 <= storage.SOC <= 1.0
+    assert storage.volume_m3 <= 1.0 + 1e-9
+    assert digester.biogas_rate_l_h == 20.0
+
+    boiler_mass_flow = df_ports[ "gas_boiler_biogas_input_port:mass"]
+
+    assert boiler_mass_flow.abs().max() > 0.0
+
+    # Con produzione insufficiente e caldaia al 100%,lo storage non dovrebbe aumentare di SOC.
+    assert storage.SOC <= 0.4

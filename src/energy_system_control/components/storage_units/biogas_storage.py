@@ -5,12 +5,25 @@ from energy_system_control.constants import METHANE, CARBON_DIOXIDE
 from energy_system_control.sim.state import SimulationState
 
 class BiogasStorage(StorageUnit):
-    """
-    Biogas storage with CH4 and CO2 mass balances, 
-    equipped with an output port for the engine and one for the emergency flare.
-    """
 
     def __init__(self, name: str, capacity: float, initial_soc: float = 0.0, initial_methane_fraction: float = 0.5):
+        """
+        Biogas storage with CH4 and CO2 mass balances, 
+        equipped with an output port for the engine and one for the discharge of the excess gas.
+        
+        Parameters
+        ----------
+        name : str
+            Name of the component
+        capacity : float [m3]
+            Volumetric capacity of the storage unit, in [m3]. 
+        initial_soc : float [-]
+            Initial state of charge of the storage unit, in [m3/m3]. Defaults to 0.5
+        initial_methane_fraction : float [-]
+            Initial methane fraction of the biogas in the storage, in [vol/vol]. Must be
+            between 0 and 1. Defaults to 0.5
+        """
+
         
         # 1. INPUT VALIDATION
         if capacity <= 0:

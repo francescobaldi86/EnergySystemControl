@@ -74,14 +74,14 @@ def base_test_env():
     ]
     sensors = [
         SOCSensor('battery_SOC_sensor', 'battery'),
-        ElectricPowerSensor('inverter_PV_sensor', 'inverter_PV_input_port_0'),
+        ElectricPowerSensor('inverter_PV_sensor', 'inverter_PV_input_port'),
         ElectricPowerSensor('inverter_grid_sensor', 'inverter_grid_input_port'),
     ]
     controllers = [
         ChargeController('charge_controller', 'battery', 'battery_SOC_sensor', PV_power_sensor_name = 'inverter_PV_sensor')
     ]
     connections = [
-        ('inverter_PV_input_port_0', 'producer_electricity_port'),
+        ('inverter_PV_input_port', 'producer_electricity_port'),
         ('inverter_grid_input_port', 'electric_grid_electricity_port'),
         ('inverter_ESS_port', 'battery_electricity_port')
     ]

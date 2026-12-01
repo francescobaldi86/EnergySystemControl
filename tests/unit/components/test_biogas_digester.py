@@ -1,6 +1,6 @@
 import energy_system_control as esc
 from energy_system_control.components.explicit_components.producers import AnaerobicDigester, AnaerobicDigesterFromData
-from energy_system_control.components.storage_units.thermal_storage import BiogasStorage
+from energy_system_control.components.storage_units.biogas_storage import BiogasStorage
 from energy_system_control.components.controlled_components.other_heat_sources import GasBoiler
 from energy_system_control.controllers.base import Controller
 from energy_system_control.components.controlled_components.base import HeatSource
@@ -27,7 +27,7 @@ class FakeHeatSink(ControlledComponent):
         
 def test_constant_biogas_production():
 
-    components = [AnaerobicDigester(name="anaerobic_digester",biogas_rate=20.0, methane_fraction=0.57,),
+    components = [AnaerobicDigester(name="anaerobic_digester",constant_biogas_rate=20.0, constant_methane_fraction=0.57,),
         BiogasStorage(name="biogas_storage",capacity=100.0,initial_soc=0.40,initial_methane_fraction=0.57,),
         GasBoiler( name="gas_boiler",efficiency=0.90,max_power=20.0,source_type="biogas",),FakeHeatSink(name="heat_sink"),]
 
@@ -54,14 +54,14 @@ def test_constant_biogas_production():
     print("\nRISULTATI FINALI")
     print(f"SOC iniziale: {storage.SOC_0:.4%}")
     print(f"SOC finale:   {storage.SOC:.4%}")
-    print(f"Volume finale: {storage.volume:.4f} m3")
+    print(f"Volume finale: {storage.volume_m3:.4f} m3")
     print(f"Massa finale: {storage.total_mass:.4f} kg")
 
     # VERIFICHE
     assert math.isclose(storage.SOC_0,0.4,abs_tol=1e-9,)
     assert 0.0 <= storage.SOC <= 1.0
-    assert storage.volume <= 1.0 + 1e-9
-    assert digester.volume_flow_l_h == 20.0
+    assert storage.volume_m3 <= 1.0 + 1e-9
+    assert digester.biogas_rate_l_h == 20.0
 
     boiler_mass_flow = df_ports[ "gas_boiler_biogas_input_port:mass"]
 

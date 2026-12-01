@@ -28,7 +28,7 @@ class EnvironmentalData:
 class TimeSeriesData:
     raw: pd.Series | pd.DataFrame
     var_type: Literal['energy', 'power', 'volume', 'mass', 'temperature', 'mass_flow', 'volume_flow', 'adimensional']
-    var_unit: Literal['Wh', 'kWh', 'MWh', 'W', 'kW', 'MW', 'l', 'm3', 'kg', 'C', 'K']
+    var_unit: Literal['Wh', 'kWh', 'MWh', 'W', 'kW', 'MW', 'l', 'm3', 'kg', 'C', 'K', 'l/h', 'l/s', 'm3/h', 'm3/s', 'kg/s', 'kg/h']
     time_alignment: TimeAlignment
     data: np.ndarray | None = None
     energy_to_power_converter = {'Wh': 1e-3, 'kWh': 1.0, 'J': 1.0/3_600_000, 'kJ': 1.0/3600}
@@ -56,8 +56,14 @@ class TimeSeriesData:
                                                         var_type="intensive")
                 if self.var_unit[0] != 'k':
                     self.data = self.data * 1.0e-3
-            elif self.var_type in {'mass_flow', 'volume_flow'}:
+            elif self.var_type in {'mass_flow'}:
                 self.data = resample_with_interpolation(self.raw, target_freq, simulation_end_h*3600.0, var_type="intensive")
+            elif self.var_type in {'volume_flow'}:
+                self.data = resample_with_interpolation(self.raw, target_freq, simulation_end_h*3600.0, var_type="intensive")
+                if self.var_unit == 'm3/h':
+                    self.data = self.data / 3_600
+                elif self.var_unit == 'l/h':
+                    self.data = self.data / 3_600 / 1000
             elif self.var_type == 'adimensional':
                 self.data = resample_with_interpolation(self.raw, target_freq, simulation_end_h*3600.0, var_type="intensive")
             elif self.var_type == 'energy':

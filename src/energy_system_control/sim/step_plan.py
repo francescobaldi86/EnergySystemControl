@@ -20,7 +20,7 @@ class StepPlan:
     unconnected_ports: List[Any] = field(default_factory=list)  # reset to zero flow each step
     sensors: List[Any] = field(default_factory=list)          # measured each step
     controllers: List[Any] = field(default_factory=list)      # in user-supplied order
-    inherit: List[Any] = field(default_factory=list)          # components for set_inherited_fluid/heat_port_values
+    inherit: List[Any] = field(default_factory=list)          # components for set_inherited_port_values
     explicit: List[Any] = field(default_factory=list)         # simulated 1st
     controlled: List[Any] = field(default_factory=list)       # simulated 2nd
     algebraic: List[Any] = field(default_factory=list)        # Bus + ImplicitComponent loop

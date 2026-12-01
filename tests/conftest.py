@@ -157,7 +157,7 @@ def dhw_demand_data(__TEST__):
     import os
     
     # Get the path to the data file
-    data_file = os.path.join(__TEST__, 'DATA', 'dhw_demand_data.csv')
+    data_file = os.path.join(__TEST__, 'DATA', 'Lampedusa', 'dhw_demand_data.csv')
     
     # Load the data
     df = pd.read_csv(data_file, sep=';')

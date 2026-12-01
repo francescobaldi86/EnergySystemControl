@@ -69,24 +69,26 @@ class TestCustomEnvironmentalProvider:
             os.remove(temp_path)
 
     @pytest.fixture
-    def simulation_state(self):
-        cfg = SimulationConfig(time_start_h = 0.0, simulation_end_h = 24.0, time_step_h = 5/60)
-        state = SimulationState(cfg)
-        state.initialize(cfg)
-        return state
-
-    @pytest.fixture
-    def sim_config(self, simulation_state):
+    def sim_config(self):
         """Create a basic simulation configuration."""
         return SimulationConfig(
-            time_step_h=0.08333,  # ~5 minutes in hours (300 seconds)
+            time_step_h=5/60,  # ~5 minutes in hours (300 seconds)
             time_start_h=0,
             simulation_end_h=24,
+            prediction_horizon_margin_h=0
         )
 
     @pytest.fixture
+    def simulation_state(self, sim_config):
+        state = SimulationState(sim_config)
+        state.initialize(sim_config)
+        return state
+
+    
+
+    @pytest.fixture
     def init_context(self, simulation_state): 
-        return InitContext(env = None, state = simulation_state)
+        return InitContext(environment = None, state = simulation_state)
 
     def test_initialization(self, sample_csv_temp_file):
         """Test CSVEnvironmentalProvider initialization."""
@@ -108,7 +110,7 @@ class TestCustomEnvironmentalProvider:
         
         assert provider.var_types == var_types
 
-    def test_initialize_loads_data(self, sample_csv_temp_file, simulation_config, init_context):
+    def test_initialize_loads_data(self, sample_csv_temp_file, sim_config, init_context):
         """Test that initialize method loads and resamples CSV data."""
         provider = CustomEnvironmentalProvider(full_path = sample_csv_temp_file)
         provider.initialize(init_context)
@@ -121,7 +123,7 @@ class TestCustomEnvironmentalProvider:
 
         # Check that all arrays have reasonable length (approximately 24h / 0.08333h = ~288 timesteps)
         # Allow some tolerance due to resampling behavior
-        expected_length = int((simulation_config.simulation_end_h - simulation_config.time_start_h) / simulation_config.time_step_h)
+        expected_length = int((sim_config.simulation_end_h - sim_config.time_start_h) / sim_config.time_step_h)
         for key, array in provider.data.items():
             # Allow ±15 timesteps tolerance due to resampling
             assert abs(len(array) - expected_length) <= 15
@@ -346,10 +348,19 @@ class TestProviderComparison:
     """Tests comparing behavior of different provider types."""
 
     @pytest.fixture
-    def simulation_state(self):
-        cfg = SimulationConfig(time_start_h = 0.0, simulation_end_h = 24.0, time_step_h = 5/60)
-        state = SimulationState(cfg)
-        state.initialize(cfg)
+    def sim_config(self):
+        """Create a basic simulation configuration."""
+        return SimulationConfig(
+            time_step_h=5/60,  # ~5 minutes in hours (300 seconds)
+            time_start_h=0,
+            simulation_end_h=24,
+            prediction_horizon_margin_h=0
+        )
+
+    @pytest.fixture
+    def simulation_state(self, sim_config):
+        state = SimulationState(sim_config)
+        state.initialize(sim_config)
         return state
 
     @pytest.fixture
@@ -378,8 +389,7 @@ class TestProviderComparison:
             df.to_csv(f, index=False)
 
         provider = CustomEnvironmentalProvider(temp_path)
-        cfg = SimulationConfig(time_step_h=300/3600, time_start_h=0, simulation_end_h=24)
-        provider.initialize(cfg)
+        provider.initialize(init_context)
         
         yield provider
 

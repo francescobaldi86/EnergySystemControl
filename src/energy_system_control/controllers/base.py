@@ -20,6 +20,9 @@ class Controller(ABC):
     predictors: Dict[str, Predictor]
     obs: dict
     previous_action: dict
+    minimum_load: dict
+    minimum_time_on: dict
+    minimum_time_off: dict
     def __init__(self, 
                  name, 
                  controlled_components: List[str], 
@@ -64,6 +67,7 @@ class Controller(ABC):
         self.minimum_time_off = {name_of(k): v*3600 for k, v in minimum_time_off_h.items()}
         self.minimum_time_on = {name_of(k): v*3600 for k, v in minimum_time_on_h.items()}
         self.on_off_time_limitations = bool(len(self.minimum_time_off) + len(self.minimum_time_on))
+        self.minimum_load = minimum_load
 
     def initialize(self, ctx: InitContext):
         self.load_controlled_components(ctx.environment.components)

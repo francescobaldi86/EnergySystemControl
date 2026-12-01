@@ -1,31 +1,55 @@
-# Project-local Vibe config for EnergySystemControl
-# Lets the test-fixer skill run without approval prompts.
-
-# Skip all tool approval prompts in this project
 bypass_tool_permissions = true
-
-# Allow shell commands that don't match the user-level read-only allowlist
-[tools.bash]
-allowlist = [
-    "python",
-    "pytest",
-    "git",
-    "grep",
-    "rg",
-    "sed",
-    "cat",
-    "ls",
-    "find",
-    "tail",
-    "head",
-    "wc",
-    "sort",
-    "uniq",
-    "diff",
-    "tree",
+applied_migrations = [
+    "bash_read_only_defaults_v1",
 ]
 
-# File tools: always allow inside the project
+[tools.bash]
+allowlist = [
+    "basename",
+    "cat",
+    "comm",
+    "cut",
+    "date",
+    "diff",
+    "dirname",
+    "du",
+    "file",
+    "find",
+    "fmt",
+    "fold",
+    "git",
+    "grep",
+    "head",
+    "join",
+    "less",
+    "ls",
+    "md5sum",
+    "more",
+    "nl",
+    "od",
+    "paste",
+    "pwd",
+    "pytest",
+    "python",
+    "readlink",
+    "rg",
+    "sed",
+    "sha1sum",
+    "sha256sum",
+    "shasum",
+    "sort",
+    "stat",
+    "sum",
+    "tac",
+    "tail",
+    "tr",
+    "tree",
+    "uname",
+    "uniq",
+    "wc",
+    "which",
+]
+
 [tools.read_file]
 permission = "always"
 

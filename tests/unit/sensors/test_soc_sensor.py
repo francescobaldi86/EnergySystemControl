@@ -53,11 +53,11 @@ class TestSOCSensor:
         
         sensors = [
             esc.SOCSensor('battery_SOC_sensor', 'battery'),
-            esc.ElectricPowerSensor('pv_power_sensor', 'inverter_PV_input_port_0')
+            esc.ElectricPowerSensor('pv_power_sensor', 'inverter_PV_input_port')
         ]
         
         connections = [
-            ('inverter_PV_input_port_0', 'pv_panels_electricity_port'),
+            ('inverter_PV_input_port', 'pv_panels_electricity_port'),
             ('inverter_ESS_port', 'battery_electricity_port'),
             ('inverter_grid_input_port', 'electric_grid_electricity_port'),
         ]
@@ -162,11 +162,11 @@ class TestSOCSensor:
         
         sensors = [
             esc.SOCSensor('battery_SOC_sensor', 'battery'),
-            esc.ElectricPowerSensor('pv_power_sensor', 'inverter_PV_input_port_0')
+            esc.ElectricPowerSensor('pv_power_sensor', 'inverter_PV_input_port')
         ]
         
         connections = [
-            ('inverter_PV_input_port_0', 'pv_panels_electricity_port'),
+            ('inverter_PV_input_port', 'pv_panels_electricity_port'),
             ('inverter_ESS_port', 'battery_electricity_port'),
             ('inverter_grid_input_port', 'electric_grid_electricity_port'),
         ]

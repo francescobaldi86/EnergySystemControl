@@ -105,7 +105,7 @@ class TestDCBusComponent:
         dc_bus.create_ports()
         
         expected_ports = {
-            "test_inverter_PV_input_port_0",
+            "test_inverter_PV_input_port",
             "test_inverter_ESS_port",
             "test_inverter_dc_bus_internal_port",
         }
@@ -127,7 +127,7 @@ class TestDCBusComponent:
         dc_bus.create_ports()
         
         # Set flows for PV and internal port
-        dc_bus.ports["test_inverter_PV_input_port_0"].flows["electricity"] = 5.0
+        dc_bus.ports["test_inverter_PV_input_port"].flows["electricity"] = 5.0
         dc_bus.ports["test_inverter_dc_bus_internal_port"].flows["electricity"] = 2.0
         # ESS port flow is None - should be calculated
         
@@ -147,7 +147,7 @@ class TestDCBusComponent:
         pv_flow = 3.5
         ess_flow = -1.5
         
-        dc_bus.ports["test_inverter_PV_input_port_0"].flows["electricity"] = pv_flow
+        dc_bus.ports["test_inverter_PV_input_port"].flows["electricity"] = pv_flow
         dc_bus.ports["test_inverter_ESS_port"].flows["electricity"] = ess_flow
         # Internal port should be calculated
         
@@ -180,7 +180,7 @@ class TestACBusComponent:
         ac_bus.create_ports()
         
         expected_ports = {
-            "test_inverter_AC_output_port_0",
+            "test_inverter_AC_output_port",
             "test_inverter_grid_input_port",
             "test_inverter_ac_bus_internal_port",
             "test_inverter_engine_port"
@@ -194,7 +194,7 @@ class TestACBusComponent:
         ac_bus.create_ports()
         
         # Set flows for AC output and internal port
-        ac_bus.ports["test_inverter_AC_output_port_0"].flows["electricity"] = 2.0
+        ac_bus.ports["test_inverter_AC_output_port"].flows["electricity"] = 2.0
         ac_bus.ports["test_inverter_ac_bus_internal_port"].flows["electricity"] = 1.5
         ac_bus.ports["test_inverter_engine_port"].flows["electricity"] = 0.0
         # Grid port flow is None - should be calculated

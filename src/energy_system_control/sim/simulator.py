@@ -188,14 +188,11 @@ class Simulator:
         env_ports = self.env.ports
         state = self.state
         for component in self.plan.inherit:
-            inherited_fluid_ports_info = component.set_inherited_fluid_port_values(state)
-            for port_name, temperature in inherited_fluid_ports_info.items():
+            inherited_ports_info = component.set_inherited_port_values(state)
+            for port_name, updates in inherited_ports_info.items():
                 if port_name and env_ports[port_name].connected_port is not None:
-                    env_ports[port_name].connected_port.T = temperature
-            inherited_heat_ports_info = component.set_inherited_heat_port_values(state)
-            for port_name, temperature in inherited_heat_ports_info.items():
-                if port_name and env_ports[port_name].connected_port is not None:
-                    env_ports[port_name].connected_port.T = temperature
+                    for field_name, value in updates.items():
+                        setattr(env_ports[port_name].connected_port, field_name, value)
 
     def _simulate_all_components(self):
         plan = self.plan

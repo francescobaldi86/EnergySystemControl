@@ -73,12 +73,9 @@ class Component:
             msg += f". Did you mean: {suggestions}?"
         raise KeyError(msg)
 
-    def set_inherited_fluid_port_values(self, state: SimulationState):
+    def set_inherited_port_values(self, state: SimulationState):
         return {}
-    
-    def set_inherited_heat_port_values(self, state: SimulationState):
-        return {}
-    
+       
     def step(self):
         pass
     

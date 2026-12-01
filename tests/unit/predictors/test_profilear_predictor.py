@@ -289,15 +289,15 @@ class TestProfileARPredictorTraining:
 # ============================================================================
 # DHW DEMAND DATASET TESTS
 # ============================================================================
-
+"""
 @pytest.fixture
 def dhw_demand_data():
-    """Load and prepare DHW demand data from the test data file."""
+    # Load and prepare DHW demand data from the test data file
     data_file = os.path.join(__TEST__, 'DATA', 'dhw_demand_data.csv')
     df = pd.read_csv(data_file, sep=';')
     demand_values = df['DHW demand'].values
     return demand_values
-
+"""
 
 class TestProfileARPredictorDHWDemand:
     """Test ProfileARPredictor on DHW demand dataset."""

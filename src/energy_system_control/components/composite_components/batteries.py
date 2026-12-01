@@ -1,3 +1,5 @@
+import copy
+
 from energy_system_control.components.base import CompositeComponent
 from energy_system_control.components.controlled_components.electric import BatteryCharger
 from energy_system_control.components.storage_units.electric_storage import BatteryPack, LithiumIonBatteryPack
@@ -74,7 +76,21 @@ class Battery(CompositeComponent):
     
     def get_internal_connections(self):
         return [(self.battery_pack_port_name, self.charger_port_name)]
-    
+
+    def __deepcopy__(self, memo):
+        # copy.deepcopy treats functions as atomic, so a charger.step wrapper stored as an
+        # instance attribute (a closure over the original battery) would keep referencing the
+        # original object in the copy. We therefore re-run the wrapping hook on the copy.
+        new = self.__class__.__new__(self.__class__)
+        memo[id(self)] = new
+        for key, value in self.__dict__.items():
+            setattr(new, key, copy.deepcopy(value, memo))
+        new._wrap_charger_step()
+        return new
+
+    def _wrap_charger_step(self):
+        """Hook for subclasses that wrap charger.step; re-run after a deepcopy."""
+
     @property
     def SOC(self):
         return self.battery_pack.SOC
@@ -84,19 +100,23 @@ class LithiumIonBattery(Battery):
     def __init__(self, SOC_min: float = 0.1, **kwargs):
         # we initialize the mother class creating self.charger and self.battery_pack with the lithium ion type
         super().__init__(**kwargs, battery_type='lithium ion')
-        
+
         self.SOC_min = SOC_min
-        
-        # saving the original method of the charger to be able to call it later
-        original_step = self.charger.step
-        
+
+        self._wrap_charger_step()
+
+    def _wrap_charger_step(self):
+        # bind the unwrapped step from the class: after a deepcopy self.charger.step is the
+        # stale closure of the original object, so it must not be reused as original_step
+        original_step = BatteryCharger.step.__get__(self.charger, BatteryCharger)
+
         # we define a new step method that checks the SOC before allowing discharge
         def safe_charger_step(state, action=None):
             # if there is a discharge action and the SOC is below the minimum, we set the action to 0 (no discharge)
             if action is not None and action < 0 and self.battery_pack.SOC <= self.SOC_min:
-                action = 0.0  
+                action = 0.0
             return original_step(state, action)
-        
+
         # we override the step method of the charger with our new safe method
         self.charger.step = safe_charger_step
 
@@ -133,9 +153,13 @@ class LeadAcidBattery(Battery):
 
         self.charger.max_discharging_power = 0.636
         
-        # Save the original step method of the charger to wrap it with the new physical constraints
-        original_step = self.charger.step
-        
+        self._wrap_charger_step()
+
+    def _wrap_charger_step(self):
+        # bind the unwrapped step from the class: after a deepcopy self.charger.step is the
+        # stale closure of the original object, so it must not be reused as original_step
+        original_step = BatteryCharger.step.__get__(self.charger, BatteryCharger)
+
         def safe_charger_step(state, action=None):
             if action is not None: 
                 current_soc = self.battery_pack.SOC

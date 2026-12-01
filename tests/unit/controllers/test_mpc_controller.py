@@ -82,9 +82,9 @@ def test_MPC_HybridDHW_application(test_components, test_sensors):
     connections = [
         ('demand_DHW_fluid_port', 'hot_water_storage_hot_water_output_port'),
         ('heat_pump_heat_output_port', 'hot_water_storage_main_heat_input_port'),
-        ('heat_pump_electricity_input_port', 'inverter_AC_output_port_0'),
+        ('heat_pump_electricity_input_port', 'inverter_AC_output_port'),
         ('hot_water_storage_cold_water_input_port', 'water_grid_fluid_port'),
-        ('inverter_PV_input_port_0', 'pv_panels_electricity_port'),
+        ('inverter_PV_input_port', 'pv_panels_electricity_port'),
         ('inverter_grid_input_port', 'electric_grid_electricity_port'),
         ('inverter_ESS_port', 'battery_electricity_port')
     ]
@@ -99,7 +99,7 @@ def test_MPC_HybridDHW_application(test_components, test_sensors):
     results = sim.run()
     df_ports, df_controllers, df_sensors = results.to_dataframe()    
     heat_pump_energy_demand = results.get_cumulated_electricity('heat_pump_electricity_input_port')
-    electricity_from_pv = results.get_cumulated_electricity('inverter_PV_input_port_0')
+    electricity_from_pv = results.get_cumulated_electricity('inverter_PV_input_port')
     net_electricity_demand = results.get_cumulated_electricity('electric_grid_electricity_port')
     electricity_to_grid = results.get_cumulated_electricity('electric_grid_electricity_port', sign='only positive')
     electricity_from_grid = results.get_cumulated_electricity('electric_grid_electricity_port', sign='only negative')
@@ -123,9 +123,9 @@ def test_MPC_with_hybrid_AR_predictors(test_components, test_sensors):
     connections = [
         ('demand_DHW_fluid_port', 'hot_water_storage_hot_water_output_port'),
         ('heat_pump_heat_output_port', 'hot_water_storage_main_heat_input_port'),
-        ('heat_pump_electricity_input_port', 'inverter_AC_output_port_0'),
+        ('heat_pump_electricity_input_port', 'inverter_AC_output_port'),
         ('hot_water_storage_cold_water_input_port', 'water_grid_fluid_port'),
-        ('inverter_PV_input_port_0', 'pv_panels_electricity_port'),
+        ('inverter_PV_input_port', 'pv_panels_electricity_port'),
         ('inverter_grid_input_port', 'electric_grid_electricity_port'),
         ('inverter_ESS_port', 'battery_electricity_port')
     ]
@@ -174,7 +174,7 @@ def test_MPC_with_hybrid_AR_predictors(test_components, test_sensors):
     
     # Get cumulated electricity values
     heat_pump_energy_demand = results.get_cumulated_electricity('heat_pump_electricity_input_port')
-    electricity_from_pv = results.get_cumulated_electricity('inverter_PV_input_port_0')
+    electricity_from_pv = results.get_cumulated_electricity('inverter_PV_input_port')
     net_electricity_demand = results.get_cumulated_electricity('electric_grid_electricity_port')
     electricity_to_grid = results.get_cumulated_electricity('electric_grid_electricity_port', sign='only positive')
     electricity_from_grid = results.get_cumulated_electricity('electric_grid_electricity_port', sign='only negative')
@@ -202,9 +202,9 @@ def test_MPC_perfect_vs_HybridAR_predictors(test_components, test_sensors):
     connections = [
         ('demand_DHW_fluid_port', 'hot_water_storage_hot_water_output_port'),
         ('heat_pump_heat_output_port', 'hot_water_storage_main_heat_input_port'),
-        ('heat_pump_electricity_input_port', 'inverter_AC_output_port_0'),
+        ('heat_pump_electricity_input_port', 'inverter_AC_output_port'),
         ('hot_water_storage_cold_water_input_port', 'water_grid_fluid_port'),
-        ('inverter_PV_input_port_0', 'pv_panels_electricity_port'),
+        ('inverter_PV_input_port', 'pv_panels_electricity_port'),
         ('inverter_grid_input_port', 'electric_grid_electricity_port'),
         ('inverter_ESS_port', 'battery_electricity_port')
     ]
@@ -247,7 +247,7 @@ def test_MPC_perfect_vs_HybridAR_predictors(test_components, test_sensors):
         sign='only negative'
     )
     heat_pump_perfect = results_perfect.get_cumulated_electricity('heat_pump_electricity_input_port')
-    pv_perfect = results_perfect.get_cumulated_electricity('inverter_PV_input_port_0')
+    pv_perfect = results_perfect.get_cumulated_electricity('inverter_PV_input_port')
     
     # --- Run with ANN-Based Predictors ---
     controllers_ann = [
@@ -293,7 +293,7 @@ def test_MPC_perfect_vs_HybridAR_predictors(test_components, test_sensors):
         sign='only negative'
     )
     heat_pump_ann = results_ann.get_cumulated_electricity('heat_pump_electricity_input_port')
-    pv_ann = results_ann.get_cumulated_electricity('inverter_PV_input_port_0')
+    pv_ann = results_ann.get_cumulated_electricity('inverter_PV_input_port')
     
     # --- Assertions ---
     # Both models should produce valid results
@@ -319,9 +319,9 @@ def test_compare_mpc_to_other_controllers(test_components, test_sensors, test_pr
     connections = [
         ('demand_DHW_fluid_port', 'hot_water_storage_hot_water_output_port'),
         ('heat_pump_heat_output_port', 'hot_water_storage_main_heat_input_port'),
-        ('heat_pump_electricity_input_port', 'inverter_AC_output_port_0'),
+        ('heat_pump_electricity_input_port', 'inverter_AC_output_port'),
         ('hot_water_storage_cold_water_input_port', 'water_grid_fluid_port'),
-        ('inverter_PV_input_port_0', 'pv_panels_electricity_port'),
+        ('inverter_PV_input_port', 'pv_panels_electricity_port'),
         ('inverter_grid_input_port', 'electric_grid_electricity_port'),
         ('inverter_ESS_port', 'battery_electricity_port')
     ]
@@ -383,9 +383,9 @@ def test_sensors():
         esc.TankTemperatureSensor('storage_tank_temperature_sensor', 'hot_water_storage'),
         esc.SOCSensor('storage_tank_SOC_sensor', 'hot_water_storage'),
         esc.SOCSensor('battery_SOC_sensor', 'battery'),
-        esc.ElectricPowerSensor('PV_power_sensor', 'inverter_PV_input_port_0'),
+        esc.ElectricPowerSensor('PV_power_sensor', 'inverter_PV_input_port'),
         esc.ElectricPowerSensor('battery_power_sensor', 'inverter_ESS_port'),
-        esc.ElectricPowerSensor('AC_power_sensor', 'inverter_AC_output_port_0'),
+        esc.ElectricPowerSensor('AC_power_sensor', 'inverter_AC_output_port'),
         esc.HotWaterDemandSensor('demand_heat_flow_sensor', 'demand_DHW')
     ]
     return test_sensors
