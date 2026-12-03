@@ -304,28 +304,74 @@ class DailyProfilePredictor(Predictor):
     profile: pd.DataFrame
     original_frequency: float
     """
-    This class implements a generic predictor that does the 
+    This class implements a generic predictor that does the
     prediction based on a fixed daily profile. Very simple, but kind of useful
-    especially for testing
+    especially for testing.
+
+    The daily profile is repeated once over the whole simulation + prediction
+    margin (at `initialize`, or lazily on the first `predict` call), so each
+    `predict` call is just an array slice instead of re-concatenating and
+    re-indexing the profile at every time step.
     """
-    
+
     def __init__(self, name: str, variable_to_predict: str, profile: pd.DataFrame):
         self.check_raw_profile(profile)
-        self.profile = profile
+        self.profile = profile.copy()
         self.profile.index = self.profile.index * 3600  # Converting profile indeces to seconds
         self.original_frequency = self.profile.index.to_series().diff().median()
         super().__init__(name = name, variable_to_predict=variable_to_predict)
-        
+        self.prediction_horizon_h = 24.0  # the profile repeats daily
+        self._columns = self.profile.columns.get_indexer(safe_to_list(self.variable_to_predict))
+        if (self._columns < 0).any():
+            raise KeyError(f"Variables {safe_to_list(self.variable_to_predict)} not in profile columns {list(self.profile.columns)}")
+        # Cache of the repeated profile on the simulation time grid, built once
+        # (at initialize, or lazily on the first predict call) instead of per step
+        self._cache_start: pd.Timestamp | None = None
+        self._cache_dt: float | None = None
+        self._day_tile: np.ndarray | None = None      # profile resampled on one day at dt: (n_steps_per_day, n_vars)
+        self._n_day: int = 0
+        self._cache_values: np.ndarray | None = None  # day tile repeated over the covered horizon: (n_steps, n_vars)
+
+    def initialize(self, ctx):
+        super().initialize(ctx)
+        state = ctx.state
+        if state.simulation_start_datetime is not None and state.time_vector_for_prediction is not None and len(state.time_vector_for_prediction) > 0:
+            end = state.simulation_start_datetime + pd.Timedelta(seconds=float(state.time_vector_for_prediction[-1]))
+            self._ensure_cache(state.simulation_start_datetime, end, state.time_step)
+
+    def _build_day_tile(self, dt_s: float):
+        dt_s = float(dt_s)
+        if abs(86400.0 % dt_s) > 1e-6:
+            raise ValueError(f"Simulation time step ({dt_s} s) must divide 24 h (86400 s) for DailyProfilePredictor.")
+        n_day = int(round(86400.0 / dt_s))
+        day_grid = np.arange(n_day) * dt_s  # seconds within one day
+        tile = self.profile.reindex(day_grid, method='ffill').to_numpy(dtype=float)
+        return tile, n_day
+
+    def _ensure_cache(self, now: pd.Timestamp, end: pd.Timestamp, dt_s: float):
+        dt_s = float(dt_s)
+        if self._cache_values is None or self._cache_dt != dt_s:
+            self._cache_start = now.normalize()  # the profile repeats daily, so any midnight works as anchor
+            self._cache_dt = dt_s
+            self._day_tile, self._n_day = self._build_day_tile(dt_s)
+            self._cache_values = np.empty((0, self._day_tile.shape[1]))
+        n_needed = int(np.ceil((end - self._cache_start).total_seconds() / dt_s)) + 1
+        if n_needed > len(self._cache_values):
+            n_days = int(np.ceil(n_needed / self._n_day))
+            self._cache_values = np.tile(self._day_tile, (n_days, 1))
+
     def predict(self, horizon_h, state, time_step_prediction_h: float | None = None):
         """
         Return predictions from (now, now+horizon] on a dt grid.
 
         Parameters:
         -----------
-        horizon : float
+        horizon_h : float
             The prediction horizon in hours.
         state : SimulationState
             The current state of the simulation.
+        time_step_prediction_h : float | None
+            Prediction time step, in hours. If None, the simulation time step is used.
 
         Returns:
         --------
@@ -338,20 +384,19 @@ class DailyProfilePredictor(Predictor):
             raise(ValueError("Simulation start datetime not set in state."))
         now = state.simulation_start_datetime + pd.Timedelta(seconds=state.time)
 
-        # Build target grid: (now, now+horizon] at dt
-        start = now  #  + pd.to_timedelta(state.time_step, 'second')
-        end = now + pd.to_timedelta(horizon_h, 'hours')
-        target_index = pd.date_range(start=start, end=end, freq=pd.to_timedelta(state.time_step, 'second'))
+        dt = state.time_step
+        n_steps = int(horizon_h * 3600 / dt)
+        end = now + pd.Timedelta(seconds=n_steps * dt)
 
-        # Repeat the daily profile to cover the prediction horizon
-        profile_start = start.normalize()
-        profile_repeated = pd.concat([self.profile] * (int(horizon_h * 3600 / (state.time_step * (self.profile.index[-1] - self.profile.index[0]))) + 1))
-
-        # Align the repeated profile to the target index
-        profile_repeated.index = pd.date_range(start=profile_start, periods=len(profile_repeated), freq=pd.to_timedelta(self.original_frequency, 'second'))
-        profile_repeated = profile_repeated.reindex(target_index, method='ffill')
-
-        return profile_repeated[self.variable_to_predict].values[:int(horizon_h * 3600 / state.time_step)]
+        # The repeated profile is precomputed once; here we only slice it
+        self._ensure_cache(now, end, dt)
+        i0 = int((now - self._cache_start).total_seconds() // dt)
+        out = self._cache_values[i0:i0 + n_steps][:, self._columns]
+        if isinstance(self.variable_to_predict, str):
+            out = out[:, 0]
+        if not hasattr(self, 'time_step_simulation'):
+            self.time_step_simulation = float(dt)  # predict called without initialize()
+        return self.adjust_prediction_to_timestep(out, time_step_prediction_h)
 
     def check_raw_profile(self, profile):
         assert profile.index.min() == 0.0

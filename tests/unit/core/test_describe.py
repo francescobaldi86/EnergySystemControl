@@ -9,7 +9,7 @@ def build_small_env():
     demand = esc.HotWaterDemand.from_iea(name="demand_DHW", reference_temperature=40, profile_name='M')
     hp = esc.HeatPumpConstantEfficiency(name='heat_pump', Qdot_design=1.5, COP_design=3.2)
     tank = esc.HotWaterStorage(name='hot_water_storage', max_temperature=80, tank_volume=200, T_0=45,
-                               convection_coefficient_losses=0.0)
+                               convection_coefficient_losses=0.0, use_aux_heat_port=True)
     grid = esc.ElectricityGrid(name='electric_grid')
     water = esc.ColdWaterGrid(name='water_grid', utility_type='fluid')
     sensor = esc.TankTemperatureSensor('storage_tank_temperature_sensor', tank)
