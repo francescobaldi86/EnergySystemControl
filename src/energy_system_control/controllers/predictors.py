@@ -44,7 +44,7 @@ class Predictor(ABC):
         Output: DataFrame indexed by target timestamps, columns = variables.
         """
         if horizon_h > self.prediction_horizon_h:
-            raise ValueError("Prediction horizon mismatch")
+            raise ValueError("Prediction horizon mismatch. The prediction horizon of the predictor should be larger than the required one")
 
     def adjust_prediction_to_timestep(self, prediction_raw, time_step_prediction_h):
         """
@@ -383,6 +383,7 @@ class PerfectTimeSeriesPredictor(Predictor):
         state: SimulationState,
         time_step_prediction_h: float | None = None,
     ) -> np.ndarray:
+        self.prediction_horizon_h = horizon_h
         super().predict(horizon_h, state, time_step_prediction_h)
         """Return source data averaged over the requested prediction time step."""
         prediction_at_simulation_time_step = self.data[state.time_id: np.where(state.time_vector_for_prediction == state.time + horizon_h*3600)[0][0]]
@@ -942,7 +943,7 @@ class ProfileARPredictor(Predictor):
 
     def predict(self, horizon_h: float, state, time_step_prediction_h: float | None = None):
 
-        
+        super().predict(horizon_h, state)
 
         self.update(state.time)
 

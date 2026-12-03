@@ -2,6 +2,7 @@ from energy_system_control.controllers.base import HeaterControllerWithBandwidth
 from energy_system_control.sim.state import SimulationState
 from energy_system_control.helpers import *
 from energy_system_control.controllers.base import Controller
+from energy_system_control.core.base_classes import InitContext
 
 class HeatPumpRuleBasedController(HeaterControllerWithBandwidth):
     """
@@ -319,25 +320,32 @@ from energy_system_control.sim.state import SimulationState
 
 class BiogasEngineRuleBasedController(Controller):
     """
-    Controllore unificato con regolazione continua della potenza del motore a biogas.
-    Modula il fattore di carico (alfa) in funzione del deficit elettrico e del SOC della batteria.
+    System controller for a hybrid system composed of the following components:
+    * An inverter
+    * An engine
+    * A battery
+    * PV panel(s)
+    * One or more electricity demands
+    
+    The controller is meant for a case where biogas is available, and is based on the following logic:
+    * If the battery SOC is below a certain threshold, the engine is turned on.
+    * The engine uses biogas if available, if not it uses any other fuel
+    * When the SOC of the biogas storage is above a certain threshold, the engine is turned on to avoid methane emisssions
     """
     def __init__(self, name: str, 
                  battery_name: str, 
                  engine_name: str, 
                  battery_soc_sensor: str, 
                  biogas_soc_sensor: str,
-                 building_demand_sensor: str,
+                 electricity_demand_sensor: str,
                  #hp_demand_sensor: str,
-                 pv_power_sensor_est: str,
-                 pv_power_sensor_ovest: str,
+                 pv_power_sensors: Dict[str, str],
                  net_power_activation: float,
                  engine_p_el_design: float,
-                 hp_component_name: str = 'heat_pump',
-                 hp_p_el_design: float = (1.5/3.2),  # default: 1.5 kW elettrici per 3.2 kW termici
+                 hp_component_name: str,
+                 hp_p_el_design: float,
                  min_battery_soc_activation: float = 0.2,
-                 target_battery_soc: float = 0.95,          # SOC desiderato per la batteria in ricarica
-                 max_battery_charge_power: float = 0.6,    # Potenza massima [kW] destinata alla ricarica
+                 maximum_battery_soc: float = 0.95,          # SOC desiderato per la batteria in ricarica
                  min_engine_load_factor: float = 0.15,     # Carico minimo tecnico (es. 15% di P_el_design)
                  biogas_soc_on_threshold: float = 0.8,
                  biogas_soc_off_threshold: float = 0.2,
@@ -345,15 +353,13 @@ class BiogasEngineRuleBasedController(Controller):
                  min_time_off_h: float = 0.0): 
 
         self.battery_charger_name = f"{battery_name}_charger"
-
+        sensors = {'electricity_demand': electricity_demand_sensor, 'battery_SOC': battery_soc_sensor, 'biogas_SOC': biogas_soc_sensor}
+        for value_name, sensor_name in pv_power_sensors.items():
+            sensors.update({f'PV_power_{value_name}': sensor_name})
+        
         super().__init__(name=name,
                          controlled_components=[self.battery_charger_name, engine_name],
-                         sensors={'building_demand': building_demand_sensor, 
-                                  # 'hp_demand': hp_demand_sensor,             
-                                  'PV_power_est': pv_power_sensor_est,
-                                  'PV_power_ovest': pv_power_sensor_ovest,
-                                  'battery_SOC': battery_soc_sensor,
-                                  'biogas_SOC': biogas_soc_sensor},
+                         sensors=sensors,
                          minimum_time_off_h={engine_name: min_time_off_h},
                          minimum_time_on_h={engine_name: min_time_on_h},
                          minimum_load = {engine_name: min_engine_load_factor})
@@ -365,14 +371,19 @@ class BiogasEngineRuleBasedController(Controller):
         
         self.net_power_activation = net_power_activation
         self.min_battery_soc_activation = min_battery_soc_activation
-        self.target_battery_soc = target_battery_soc
-        self.max_battery_charge_power = max_battery_charge_power
+        self.target_battery_soc = maximum_battery_soc
         self.min_engine_load_factor = min_engine_load_factor
         self.biogas_soc_on_threshold = biogas_soc_on_threshold
         self.biogas_soc_off_threshold = biogas_soc_off_threshold
         
         self.engine_p_el_design = engine_p_el_design
         self.engine_is_running = False
+
+    def initialize(self, ctx: InitContext):
+        super().initialize(ctx)
+        # Reads data from the battery charger and discharger
+        self.max_battery_charging_power = ctx.environment.components[self.battery_charger_name].max_charging_power
+        self.max_battery_discharging_power = ctx.environment.components[self.battery_charger_name].max_discharging_power
 
     def _compute_modulated_load(self, net_deficit: float, battery_soc: float) -> float:
         """
@@ -384,7 +395,7 @@ class BiogasEngineRuleBasedController(Controller):
         # battery charging: adding power proportional to the SOC error if below target
         if battery_soc < self.target_battery_soc:
             soc_error = (self.target_battery_soc - battery_soc) / self.target_battery_soc
-            required_power += self.max_battery_charge_power * soc_error
+            required_power += self.max_battery_charging_power * soc_error
             
         # load factor: converting required power to a load factor between min_engine_load_factor and 1.0
         load_factor = required_power / self.engine_p_el_design
@@ -392,14 +403,12 @@ class BiogasEngineRuleBasedController(Controller):
 
     def _compute_action(self, state: SimulationState, **kwargs):
         # read sensors and calculate net_deficit
-        building_demand = abs(self.obs.get('building_demand', 0.0))
+        electricity_demand = abs(self.obs.get('electricity_demand', 0.0))
         hp_action = state.control_actions.get(self.hp_component_name, 0.0)
         hp_demand = hp_action * self.hp_p_el_design
-        total_demand = building_demand + hp_demand 
-        
-        pv_power_est = abs(self.obs['PV_power_est'])
-        pv_power_ovest = abs(self.obs['PV_power_ovest'])
-        total_pv_power = pv_power_est + pv_power_ovest
+        total_demand = electricity_demand + hp_demand 
+
+        total_pv_power = sum([abs(self.obs[x]) for x in self.obs.keys() if "PV_power" in x])
 
         battery_soc = self.obs['battery_SOC']  
         biogas_soc = self.obs['biogas_SOC']
@@ -446,14 +455,12 @@ class BiogasEngineRuleBasedController(Controller):
         self.engine_is_running = (final_engine_action > 0.0)
 
         # calculate the final battery output
-        building_demand = abs(self.obs.get('building_demand', 0.0))
+        electricity_demand = abs(self.obs.get('electricity_demand', 0.0))
         hp_action = state.control_actions.get(self.hp_component_name, 0.0)
         hp_demand = hp_action * self.hp_p_el_design
-        total_demand = building_demand + hp_demand 
+        total_demand = electricity_demand + hp_demand 
         
-        pv_power_est = abs(self.obs['PV_power_est'])
-        pv_power_ovest = abs(self.obs['PV_power_ovest'])
-        total_pv_power = pv_power_est + pv_power_ovest
+        total_pv_power = sum([abs(self.obs[x]) for x in self.obs.keys() if "PV_power" in x])
 
         # update balance for the battery controller using the limited action
         engine_power = self.engine_p_el_design * final_engine_action

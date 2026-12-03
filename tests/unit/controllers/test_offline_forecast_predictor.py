@@ -228,7 +228,7 @@ class TestOfflineForecastPredictorStandalone:
         initialize_predictor(predictor, state)
         
         # Make a prediction for 6 hours ahead
-        predictions = predictor.predict(horizon=6.0, state=state)
+        predictions = predictor.predict(horizon_h=6.0, state=state)
         
         assert predictions.shape == (6,)
     
@@ -251,7 +251,7 @@ class TestOfflineForecastPredictorStandalone:
         initialize_predictor(predictor, state)
         
         horizon_hours = 12.0
-        predictions = predictor.predict(horizon=horizon_hours, state=state)
+        predictions = predictor.predict(horizon_h=horizon_hours, state=state)
         
         # Expected number of timesteps: horizon / time_step (in hours)
         expected_length = int(horizon_hours * 3600 / state.time_step)
@@ -276,7 +276,7 @@ class TestOfflineForecastPredictorStandalone:
             )
             initialize_predictor(predictor, state)
             
-            predictions = predictor.predict(horizon=6.0, state=state)
+            predictions = predictor.predict(horizon_h=6.0, state=state)
             
             assert predictions.size > 0
             assert len(predictions) == int(6.0 * 3600 / 1800)
@@ -302,7 +302,7 @@ class TestOfflineForecastPredictorStandalone:
             # Update state.time to reflect the actual simulation time in seconds
             state.time = hours_offset * 3600
             
-            predictions = predictor.predict(horizon=6.0, state=state)
+            predictions = predictor.predict(horizon_h=6.0, state=state)
             assert predictions.size > 0
     
     def test_predict_uses_most_recent_issue_time(self, forecast_with_real_pv_data):
@@ -327,7 +327,7 @@ class TestOfflineForecastPredictorStandalone:
             initialize_predictor(predictor, state)
             state.time = 0
             
-            predictions = predictor.predict(horizon=6.0, state=state)
+            predictions = predictor.predict(horizon_h=6.0, state=state)
             assert predictions.size > 0
     
     def test_predict_raises_error_when_no_forecast_available(self, forecast_with_real_pv_data):
@@ -351,7 +351,7 @@ class TestOfflineForecastPredictorStandalone:
         
         # Should raise ValueError
         with pytest.raises(ValueError, match="No forecast available"):
-            predictor.predict(horizon=6.0, state=state)
+            predictor.predict(horizon_h=6.0, state=state)
     
     def test_predict_raises_error_when_horizon_exceeds_available_data(self, forecast_with_real_pv_data):
         """Test that prediction raises error when requested horizon exceeds available data."""
@@ -372,9 +372,9 @@ class TestOfflineForecastPredictorStandalone:
         state.time = 0
         
         # Should raise ValueError when trying to get predictions beyond available data
-        with pytest.raises(ValueError, match="covers"):
+        with pytest.raises(ValueError, match="Prediction horizon mismatch"):
             # Request a horizon of 500 hours (likely beyond available data)
-            predictor.predict(horizon=500.0, state=state)
+            predictor.predict(horizon_h=500.0, state=state)
 
 
 # ============================================================================
@@ -560,8 +560,8 @@ class TestOfflineForecastPredictorIntegration:
             state2.time = 0
             
             try:
-                pred1 = predictor.predict(horizon=6.0, state=state1)
-                pred2 = predictor.predict(horizon=6.0, state=state2)
+                pred1 = predictor.predict(horizon_h=6.0, state=state1)
+                pred2 = predictor.predict(horizon_h=6.0, state=state2)
                 
                 # Predictions might be different or similar depending on forecast accuracy
                 # Just verify they're both valid
