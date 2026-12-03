@@ -12,6 +12,7 @@ from energy_system_control.components.explicit_components.producers import Anaer
 from energy_system_control.components.storage_units.biogas_storage import BiogasStorage
 from energy_system_control.components.base import Bus
 from energy_system_control.controllers.base import Controller
+from energy_system_control.io.data_provider import CustomEnvironmentalProvider
 import pandas as pd
 from pathlib import Path
 
@@ -181,7 +182,13 @@ def test_3_fornelli():
         ("heat_bus_heat_output_port","cooking_demand_heat_port"),
         ('mock_heat_grid_heat_port', "heat_bus_mock_grid_port")]
 
-    env = esc.Environment(components=components,controllers=controllers,sensors=sensors,connections=connections)
+    env_data_provider = CustomEnvironmentalProvider(
+        full_path = 'path_to_file',
+        column_names = {'temperature_ambient': 'nome_della_colonna_nel_file'}
+    )
+
+    # env = esc.Environment(components=components,controllers=controllers,sensors=sensors,connections=connections)
+    env = esc.Environment(components=components,controllers=controllers,sensors=sensors,connections=connections, environmental_data_provider = env_data_provider)
 
     sim_config = esc.SimulationConfig(simulation_end_h=8760,time_step_h=1/60)
 
