@@ -643,7 +643,7 @@ class TestPredictorComparison:
             )
             
             prediction = standard_profile_predictor.predict(
-                horizon=prediction_horizon_h,
+                horizon_h=prediction_horizon_h,
                 state=state
             )
             actual = test_data[i:i+horizon_steps]

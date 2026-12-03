@@ -113,7 +113,7 @@ class TestCustomEnvironmentalProvider:
     def test_initialize_loads_data(self, sample_csv_temp_file, sim_config, init_context):
         """Test that initialize method loads and resamples CSV data."""
         provider = CustomEnvironmentalProvider(full_path = sample_csv_temp_file)
-        provider.initialize(init_context)
+        provider.initialize(init_context.state, None)
 
         # Check that data has been loaded
         assert len(provider.data) > 0
@@ -131,7 +131,7 @@ class TestCustomEnvironmentalProvider:
     def test_get_environmental_data(self, sample_csv_temp_file, init_context):
         """Test retrieving environmental data."""
         provider = CustomEnvironmentalProvider(full_path = sample_csv_temp_file)
-        provider.initialize(init_context)
+        provider.initialize(init_context.state, None)
 
         current_time = pd.Timestamp("2024-01-01 00:00:00")
         env_data = provider.get_environmental_data(time_id=0, current_time=current_time)
@@ -146,7 +146,7 @@ class TestCustomEnvironmentalProvider:
     ):
         """Test that different timesteps can be retrieved successfully."""
         provider = CustomEnvironmentalProvider(full_path = sample_csv_temp_file)
-        provider.initialize(init_context)
+        provider.initialize(init_context.state, None)
 
         current_time = pd.Timestamp("2024-01-01 00:00:00")
         
@@ -167,7 +167,7 @@ class TestCustomEnvironmentalProvider:
     ):
         """Test behavior when requesting data beyond available range."""
         provider = CustomEnvironmentalProvider(full_path = sample_csv_temp_file)
-        provider.initialize(init_context)
+        provider.initialize(init_context.state, None)
 
         current_time = pd.Timestamp("2024-01-02 00:00:00")
         
@@ -181,7 +181,7 @@ class TestCustomEnvironmentalProvider:
         cfg = SimulationConfig(time_step_h=0.08333, time_start_h=0, simulation_end_h=24)
         
         with pytest.raises(FileNotFoundError):
-            provider.initialize(init_context)
+            provider.initialize(init_context.state, None)
 
     def test_var_types_intensive(self, sample_csv_temp_file, init_context):
         """Test that intensive variable types are correctly handled."""
@@ -192,7 +192,7 @@ class TestCustomEnvironmentalProvider:
             "temperature_cold_water": "intensive",
         }
         provider = CustomEnvironmentalProvider(full_path = sample_csv_temp_file, var_types=var_types)
-        provider.initialize(init_context)
+        provider.initialize(init_context.state, None)
 
         # Should initialize successfully with intensive types
         assert len(provider.data) > 0
@@ -206,7 +206,7 @@ class TestCustomEnvironmentalProvider:
             "temperature_cold_water": "intensive",
         }
         provider = CustomEnvironmentalProvider(full_path = sample_csv_temp_file, var_types=var_types)
-        provider.initialize(init_context)
+        provider.initialize(init_context.state, None)
 
         # Should initialize successfully with mixed types
         assert len(provider.data) > 0
@@ -216,7 +216,7 @@ class TestCustomEnvironmentalProvider:
     ):
         """Test that retrieved data contains reasonable physical values."""
         provider = CustomEnvironmentalProvider(full_path = sample_csv_temp_file)
-        provider.initialize(init_context)
+        provider.initialize(init_context.state, None)
 
         # Sample several timesteps
         for time_id in [0, 50, 100, 150, 288]:
@@ -389,7 +389,7 @@ class TestProviderComparison:
             df.to_csv(f, index=False)
 
         provider = CustomEnvironmentalProvider(temp_path)
-        provider.initialize(init_context)
+        provider.initialize(init_context.state, None)
         
         yield provider
 
