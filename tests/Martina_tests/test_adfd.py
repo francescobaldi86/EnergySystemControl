@@ -5,7 +5,6 @@ from energy_system_control.components.controlled_components.other_heat_sources i
 from energy_system_control.controllers.base import Controller
 from energy_system_control.components.controlled_components.base import HeatSource
 from energy_system_control.components.base import ControlledComponent
-from energy_system_control.components.explicit_components.producers import AnaerobicDigester
 import math, os, pytest
 import pandas as pd
 import os
@@ -13,7 +12,7 @@ from energy_system_control.constants.fluids import Methane, CarbonDioxide
 
 __HERE__ = os.path.dirname(os.path.realpath(__file__))
 __TEST__ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-__DATA__ = os.path.join(__TEST__, 'DATA')
+__DATA__ = os.path.join(__TEST__, "DATA","Lampedusa")
 
 DATA_PATH = "DATA"
 FILENAME = "biogas_data_simulated_Lampedusa.csv"

@@ -66,7 +66,7 @@ def test_biogas_production_and_storage():
 
     assert storage.total_mass * storage.biogas_density <= storage.capacity
 
-#test_biogas_production_and_storage()
+test_biogas_production_and_storage()
 
 
 class BoilerController(Controller):
@@ -126,7 +126,8 @@ def test_biogas_storage_empty_with_boiler():
     assert math.isclose(storage.total_mass, 0.0, abs_tol=1e-6), (f"La massa residua nello storage è {storage.total_mass:.6f} kg")
     assert math.isclose(storage.total_mass * storage.biogas_density, 0.0, abs_tol=1e-6), (f"Il volume residuo nello storage è {storage.total_mass * storage.biogas_density:.6f} m3")
     assert math.isclose(boiler_heat_output.iloc[-1], 0.0, abs_tol=1e-6), ('La caldaia alla fine della simulazione ha output termico nullo')
-# test_biogas_storage_empty_with_boiler()
+
+test_biogas_storage_empty_with_boiler()
 
 __HERE__ = os.path.dirname(os.path.realpath(__file__))
 __TEST__ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))

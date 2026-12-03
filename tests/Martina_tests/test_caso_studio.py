@@ -135,14 +135,14 @@ class CookingStoveController(Controller):
         
 def test_3_fornelli():
 
-    components = [PVpanelFromPVGIS(name="pv_panel", installed_power=5.0, latitude=35.50, longitude=12.60, tilt=30, azimuth=0, loss=14, years=[2023], time_alignment="yearly"),
+    components = [PVpanelFromPVGIS(name="pv_panel", installed_power=6.0, latitude=35.50, longitude=12.60, tilt=30, azimuth=0, loss=14, years=[2023], time_alignment="yearly"),
                   AnaerobicDigesterFromData(name="anaerobic_digester",data_path=str(DATA_DIR),filename="biogas_data_simulated_Lampedusa.csv", time_alignment="yearly"),
                   BiogasStorage(name="biogas_storage",capacity=1.0,initial_soc=0.5,initial_methane_fraction=0.6),
-                  esc.HeatPumpConstantEfficiency(name="heat_pump", Qdot_design=8, COP_design=4.0),
-                  esc.HotWaterStorage(name = 'hot_water_storage', max_temperature = 80, tank_volume = 200, T_0 = 45, convection_coefficient_losses = 0.0),
-                  InductionStove(name="induction_stove",efficiency=0.9,max_power=2.0,source_type="electricity"),
-                  GasStove(name="biogas_stove",efficiency=0.9,max_power=2.0, source_type='biogas'),
-                  GasStove(name="gas_stove",efficiency=0.9,max_power=2.0),
+                  esc.HeatPumpLorentzEfficiency(name="heat_pump",COP_design=2.6,Wdot_design=1.0,T_air_design=7,T_water_design=53),
+                  esc.MultiNodeHotWaterTank(name = 'hot_water_storage', tank_volume = 200),
+                  InductionStove(name="induction_stove",efficiency=0.9,max_power=0.76,source_type="electricity"),
+                  GasStove(name="biogas_stove",efficiency=0.9,max_power=0.6, source_type='biogas'),
+                  GasStove(name="gas_stove",efficiency=0.9,max_power=0.567),
                   GasGrid(name="gas_grid",utility_type="fuel"),
                   HotWaterDemand.from_dataframe(name="hot_water_demand",df=df,column_name="dhw", time_alignment="datetime",var_type="power",var_unit="kW",reference_temperature=40),
                   CookingDemand.from_dataframe(name="cooking_demand",df=df,column_name="cooking", time_alignment="datetime",var_type="power",var_unit="kW"),
@@ -194,6 +194,6 @@ def test_3_fornelli():
     print('Simulazione completata, yey!')
   
     assert df_ports is not None
-
+ 
 if __name__ == "__main__":
-    test_3_fornelli()
+    test_3_fornelli()                  
