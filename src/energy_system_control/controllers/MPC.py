@@ -103,6 +103,7 @@ class MPCController(Controller):
             self.previous_action = action
             return action
         action = super().get_action(state, **kwargs)
+        print(f'Solving MPC problem at time {state.simulation_start_datetime + pd.Timedelta(seconds=state.time)}')
         self._plan_time_id = state.time_id
         self._action_plan = self._extract_action_plan()
         return action
@@ -185,8 +186,9 @@ class MPCController_HybridDHW(MPCController):
                     PV_power_predictor_name: str | None = None,
                     heat_demand_predictor_name: str | None = None,
                     electricity_demand_predictor_name: str | None = None,
+                    temperature_comfort: float = 40,
+                    temperature_max: float = 80,
                     bounds_SOC: Tuple[float, float] = (0.3, 0.9),
-                    bounds_temperature: Tuple[float, float] = (313.15, 353.15),
                     cost_of_temperature_violation: float = 1000.0,
                     minimum_time_off_h: float | None = None,
                     minimum_time_on_h: float | None = None,
@@ -205,7 +207,7 @@ class MPCController_HybridDHW(MPCController):
         predictors = {"pv_power": PV_power_predictor_name, "heat_demand": heat_demand_predictor_name, "electricity_demand": electricity_demand_predictor_name}
         predictors = {k: v for k, v in predictors.items() if v is not None}
         self.bounds_SOC = bounds_SOC
-        self.bounds_temperature = bounds_temperature
+        self.bounds_temperature = (temperature_comfort + 273.15, temperature_max + 273.15)
         self.cost_of_temperature_violation = cost_of_temperature_violation
         self.optimization_time_step_h = time_step_h
         if minimum_time_off_h is not None:
