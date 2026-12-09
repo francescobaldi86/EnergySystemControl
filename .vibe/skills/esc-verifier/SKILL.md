@@ -55,6 +55,27 @@ Before verifying anything, familiarise yourself with the existing codebase:
   happy path.
 - Verify that units, sign conventions, and time handling are consistent with
   the rest of the package.
+- **Check default parameter paths.** For every optional parameter in the code
+  under review, test the path where it is omitted. A default that crashes is
+  a bug.
+
+## Stochastic comparisons
+
+When comparing two stochastic controllers (e.g., Q-learning vs DDQN), do not
+use tight absolute thresholds on a single run. Instead:
+
+- Run multiple seeds and compare distributions (mean ± std), or
+- Use a wider tolerance justified by the physical domain (e.g., 15 K for
+  temperature, not 10 K), or
+- Compare qualitative behavior (comfort violations, policy shape) rather than
+  exact numerical agreement.
+
+## Limitation cross-check
+
+If the esc-programmer report or class docstrings state a limitation (e.g.,
+"discrete actions only"), verify it explicitly: attempt the unsupported usage
+and confirm it fails or behaves as documented. If no limitation is documented,
+probe the boundaries yourself and report what you find.
 
 ## Critique the approach, not just the result
 

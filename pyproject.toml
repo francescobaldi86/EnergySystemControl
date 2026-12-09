@@ -24,6 +24,7 @@ dependencies = ["numpy", "pandas", "matplotlib", "dataclasses", "pytest", "pyyam
 
 [project.optional-dependencies]
 dev = ["flake8", "pytest"]
+ddqn = ["torch"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"

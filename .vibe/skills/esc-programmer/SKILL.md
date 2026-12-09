@@ -61,6 +61,23 @@ that relies on domain assumptions, cite the reasoning in the final report.
   execute example scripts) without asking for permission. Use `pytest` for the
   test suite and run small verification scripts when needed.
 
+## Pre-report checklist
+
+Before writing the report, verify:
+
+- **Default parameter paths work.** For every optional parameter, run at least
+  one test or simulation that omits it. A default that crashes at runtime is
+  a bug, not a convenience.
+- **Document limitations explicitly.** If the implementation does NOT support
+  something the user might expect (e.g., continuous action values in a
+  discrete-action agent), state it in the class docstring AND in the report.
+  Do not leave the verifier to discover scope boundaries.
+- **Check dependency declarations.** If you add a new import that is not in
+  `pyproject.toml` `dependencies`, either add it or add an optional extra
+  (e.g., under `[project.optional-dependencies]`) and say so in the report.
+- **Run the existing test suite**, not just your new tests, to catch
+  regressions in shared base classes.
+
 ## Reporting
 
 At the end of **every request**, produce a report in the `reports/` folder at
