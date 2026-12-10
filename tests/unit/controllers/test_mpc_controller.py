@@ -66,6 +66,7 @@ def test_horizon_validation():
         )
 
 
+@pytest.mark.slow
 def test_MPC_HybridDHW_application(test_components, test_sensors):
     # Test of a full system
     controllers = [
@@ -111,6 +112,7 @@ def test_MPC_HybridDHW_application(test_components, test_sensors):
     assert math.isclose(df_sensors.loc[pd.Timestamp('2025-01-01 10:00:00'), 'storage_tank_temperature_sensor'], 321, abs_tol = 1)
 
 
+@pytest.mark.slow
 def test_MPC_with_hybrid_AR_predictors(test_components, test_sensors):
     """
     Test MPC controller using ANN-based predictors for PV power and heat demand.
@@ -190,6 +192,7 @@ def test_MPC_with_hybrid_AR_predictors(test_components, test_sensors):
     assert abs(net_electricity_demand) < 30, "Total net electricity demand should be reasonable"
 
 
+@pytest.mark.slow
 def test_MPC_perfect_vs_HybridAR_predictors(test_components, test_sensors):
     """
     Compare MPC controller performance with perfect time series predictors vs ANN-based predictors.

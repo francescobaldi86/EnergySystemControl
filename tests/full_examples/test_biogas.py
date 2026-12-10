@@ -1,3 +1,4 @@
+import pytest
 import energy_system_control as esc
 from energy_system_control.controllers.base import Controller
 from energy_system_control.components.base import ControlledComponent
@@ -128,6 +129,7 @@ def test_biogas_2():
         df_sensors.to_excel(writer, sheet_name='Sensors')
         df_controllers.to_excel(writer, sheet_name='Controllers')
 
+@pytest.mark.slow
 def test_biogas_3():
     # Similar to test_6, but with the biogas producer fueling the biogas storage connected to the internal combustion engine.
     components = [

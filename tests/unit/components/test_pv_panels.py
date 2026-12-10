@@ -97,3 +97,16 @@ def test_pv_panel_load_data_from_csv_pvgis_file():
     # Resampling the data to the required time step
     test_pv.resample_data(time_step_h = time_step/3600, simulation_end_h = 24)
     test_pv.create_ports()
+
+# ============================================================================
+# PVpanelFromIrradiation
+# ============================================================================
+
+class TestPVpanelFromIrradiation:
+    """Tests for PVpanelFromIrradiation (pv_panels.py)."""
+
+    def test_init(self):
+        from energy_system_control.components.explicit_components.pv_panels import PVpanelFromIrradiation
+        pv = PVpanelFromIrradiation(name='pv_irr', tilt=30, azimuth=180,
+                                    installed_power=5.0, latitude=37.0, longitude=15.0)
+        assert pv.name == 'pv_irr'

@@ -937,6 +937,7 @@ class TestRLControllerFull:
         assert (df_sensors['storage_tank_temperature_sensor'] > C2K(80)).sum() < 100
         assert True
 
+    @pytest.mark.slow
     def test_RL_HybridDHW_application_TandP_with_minimum_switch_time_SOC(self, test_components, test_sensors):
     # Test of a standard hybrid system, where the only signals read by the RL controller are:
     # - The storage tank temperature
@@ -1041,6 +1042,7 @@ class TestRLControllerFull:
         assert True
 
 
+    @pytest.mark.slow
     def test_RL_HybridDHW_application_TandP_with_minimum_switch_time_hour_HiFi_model(self, test_components, test_sensors):
         # Test of a standard hybrid system, where the only signals read by the RL controller are:
         # - The storage tank temperature

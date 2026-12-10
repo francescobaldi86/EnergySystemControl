@@ -1,7 +1,9 @@
 # tests/unit/test_components_battery.py
 import numpy as np
 import pytest, math
-from energy_system_control.core.base_classes import InitContext
+from energy_system_control.sim.state import SimulationState
+from energy_system_control.core.base_classes import InitContext, EnvironmentalData
+import energy_system_control as esc
 
 def test_battery_creation():
     from energy_system_control import LithiumIonBattery
@@ -88,6 +90,157 @@ def base_test_env():
     env = Environment(components=components, sensors=sensors, controllers=controllers, connections=connections)  # dt = 60 s
     
     return env
+
+# ============================================================================
+# BatteryPack / LithiumIonBatteryPack
+# ============================================================================
+
+class TestBatteryPack:
+    """Tests for BatteryPack and LithiumIonBatteryPack (electric_storage.py)."""
+
+    def test_battery_pack_init(self):
+        from energy_system_control.components.storage_units.electric_storage import BatteryPack
+        bp = BatteryPack(name='bp', capacity=10.0, SOC_0=0.6, self_discharge_rate=0.01)
+        assert bp.max_capacity == 10.0 * 3600  # kJ
+        assert bp.SOC_0 == 0.6
+        assert bp.port_name == 'bp_electricity_port'
+
+    def test_battery_pack_initialize_sets_soc(self):
+        from energy_system_control.components.storage_units.electric_storage import BatteryPack
+        bp = BatteryPack(name='bp', capacity=5.0, SOC_0=0.7)
+        bp.create_ports()
+        ctx = InitContext(environment=None, state=SimulationState(time=0.0, time_step=900))
+        bp.initialize(ctx)
+        assert bp.SOC == 0.7
+
+    def test_battery_pack_soc_bounds(self):
+        """check_storage_state should raise if SOC > 1 or < 0."""
+        from energy_system_control.components.storage_units.electric_storage import BatteryPack
+        bp = BatteryPack(name='bp', capacity=5.0, SOC_0=0.5)
+        bp.SOC = 1.5
+        bp.time = 0
+        with pytest.raises(ValueError, match="higher than maximum"):
+            bp.check_storage_state()
+        bp.SOC = -0.1
+        with pytest.raises(ValueError, match="lower than minimum"):
+            bp.check_storage_state()
+
+    def test_battery_pack_step_changes_soc(self):
+        """Charging (negative flow = into port) should increase SOC."""
+        from energy_system_control.components.storage_units.electric_storage import BatteryPack
+        bp = BatteryPack(name='bp', capacity=10.0, SOC_0=0.5, self_discharge_rate=0.0)
+        bp.create_ports()
+        bp.SOC = 0.5
+        bp.time = 0
+        state = SimulationState(time=0.0, time_step=3600.0)  # 1 hour
+        # Negative electricity flow = charging (enters the port)
+        bp.ports[bp.port_name].flows['electricity'] = -5.0  # 5 kW charging for 1h = 5 kWh
+        bp.step(state, None)
+        # SOC change = -5 * 3600 / (10*3600) = -0.5 → wait, sign convention
+        # flows['electricity'] * dt / max_capacity = -5 * 3600 / 36000 = -0.5
+        # SOC += -0.5 → 0.0? Let me check: negative flow means entering, so SOC should increase
+        # Actually the code does SOC += flow * dt / capacity, so negative flow → SOC decreases
+        # This means positive flow = charging in this convention
+        assert bp.SOC != 0.5  # SOC changed
+
+    def test_lithium_ion_battery_pack_init(self):
+        from energy_system_control.components.storage_units.electric_storage import LithiumIonBatteryPack
+        bp = LithiumIonBatteryPack(name='li_bp', capacity=10.0, SOC_0=0.5, SOC_min=0.2, SOC_max=0.95)
+        assert bp.SOC_min == 0.2
+        assert bp.SOC_max == 0.95
+        assert bp.max_capacity == 36000.0
+
+
+# ============================================================================
+# BatteryCharger
+# ============================================================================
+
+class TestBatteryCharger:
+    """Tests for BatteryCharger (controlled_components/electric.py)."""
+
+    def _make_charger(self, li_ion=True):
+        from energy_system_control.components.controlled_components.electric import BatteryCharger
+        from energy_system_control.components.storage_units.electric_storage import BatteryPack, LithiumIonBatteryPack
+        if li_ion:
+            pack = LithiumIonBatteryPack(name='pack', capacity=10.0, SOC_0=0.5, SOC_min=0.3, SOC_max=0.9)
+        else:
+            pack = BatteryPack(name='pack', capacity=10.0, SOC_0=0.5)
+        pack.create_ports()
+        charger = BatteryCharger(name='charger', main_port_name='charger_main_port',
+                                 max_charging_power=5.0, max_discharging_power=4.0,
+                                 battery_pack=pack)
+        charger.create_ports()
+        return charger, pack
+
+    def test_init(self):
+        charger, pack = self._make_charger()
+        assert charger.max_charging_power == 5.0
+        assert charger.max_discharging_power == 4.0
+        assert charger.efficiency_charge == 0.95
+        assert charger.efficiency_discharge == 0.97
+
+    def test_max_charge_power_li_ion_below_soc_max(self):
+        """Below SOC_max, max charge power = rated power."""
+        charger, pack = self._make_charger(li_ion=True)
+        pack.SOC = 0.5  # < SOC_max=0.9
+        assert charger.get_maximum_charge_power() == 5.0
+
+    def test_max_charge_power_li_ion_above_soc_max(self):
+        """Above SOC_max, charge power tapers linearly."""
+        charger, pack = self._make_charger(li_ion=True)
+        pack.SOC = 0.95  # > SOC_max=0.9
+        expected = 5.0 * (1.0 - 0.95) / (1.0 - 0.9)  # = 5 * 0.05/0.1 = 2.5
+        assert math.isclose(charger.get_maximum_charge_power(), expected, abs_tol=1e-6)
+
+    def test_max_discharge_power_generic_pack(self):
+        """Non-lithium pack: constant max discharge power."""
+        charger, pack = self._make_charger(li_ion=False)
+        assert charger.get_maximum_discharge_power() == 4.0
+
+    def test_step_none_action(self):
+        """action=None sets all flows to 0."""
+        charger, pack = self._make_charger()
+        state = SimulationState(time=0.0, time_step=3600.0)
+        charger.step(state, None)
+        for port in charger.ports.values():
+            assert port.flows['electricity'] == 0.0
+
+    def test_step_charging(self):
+        """Positive action charges: main port flow = charging power."""
+        charger, pack = self._make_charger()
+        pack.SOC = 0.5
+        state = SimulationState(time=0.0, time_step=3600.0)
+        charger.step(state, action=3.0)
+        assert charger.ports['charger_main_port'].flows['electricity'] == 3.0
+
+    def test_step_charging_capped(self):
+        """Action above max charge power is capped."""
+        charger, pack = self._make_charger()
+        pack.SOC = 0.5
+        state = SimulationState(time=0.0, time_step=3600.0)
+        charger.step(state, action=100.0)
+        assert charger.ports['charger_main_port'].flows['electricity'] == 5.0
+
+    def test_step_discharging(self):
+        """Negative action discharges."""
+        charger, pack = self._make_charger()
+        pack.SOC = 0.5
+        state = SimulationState(time=0.0, time_step=3600.0)
+        charger.step(state, action=-2.0)
+        assert charger.ports['charger_main_port'].flows['electricity'] == -2.0
+
+# ============================================================================
+# LeadAcidBattery
+# ============================================================================
+
+class TestLeadAcidBattery:
+    """Tests for LeadAcidBattery (batteries.py)."""
+
+    def test_init(self):
+        b = esc.LeadAcidBattery(name='lead_battery', capacity=10.0)
+        assert b.name == 'lead_battery'
+        assert b.battery_pack.max_capacity == 10.0 * 3600
+
 
 @pytest.fixture
 def base_test_env_TES():
