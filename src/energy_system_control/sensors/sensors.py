@@ -3,7 +3,10 @@ from energy_system_control.core.base_classes import InitContext
 from energy_system_control.core.port import Port
 from abc import ABC, abstractmethod
 from collections import deque
+from importlib.resources import files
+from typing import Literal
 import numpy as np
+import pandas as pd
 
 class Sensor(ABC):
     name: str
@@ -337,4 +340,244 @@ class SensorWithMemory(Sensor):
         super().reset()
         self.memory.clear()
         self.current_measurement = np.array([])
+
+
+class DemandRatioSensor(Sensor):
+    """Generic sensor that computes the **demand ratio**: the cumulative energy
+    consumed so far in the current calendar day, divided by a reference daily
+    consumption value.
+
+    The sensor wraps another *source sensor* (e.g. a ``PowerSensor``) that
+    reports instantaneous power in kW.  On each ``measure()`` call the source
+    power is integrated over the time step to obtain energy in kWh, which is
+    accumulated per calendar day.
+
+    This is useful as an RL state variable because it tells the agent how much
+    of the day's expected demand has already been used (a value between 0 and
+    ~1 means most of the day's demand is still ahead).
+
+    Parameters
+    ----------
+    name : str
+        Name of the sensor.
+    source_sensor_name : str | Sensor
+        Name (or object) of the sensor whose power measurement is integrated.
+        Must exist in ``environment.sensors``.
+    reference_mode : {'custom', 'previous_day', 'past_average'}
+        How the reference (denominator) daily consumption is determined:
+
+        - ``'custom'``: use ``reference_value_kWh`` provided by the user.
+        - ``'previous_day'``: use the total consumption of the previous
+          calendar day (tracked internally).
+        - ``'past_average'``: use the running average of all completed days.
+
+    reference_value_kWh : float, optional
+        Fixed reference daily consumption in kWh. Required when
+        ``reference_mode='custom'``.
+
+    Attributes
+    ----------
+    current_measurement : float
+        The demand ratio (dimensionless, typically 0-1+).
+    """
+
+    reference_mode: Literal['custom', 'previous_day', 'past_average']
+    source_sensor_name: str
+
+    def __init__(self, name: str, source_sensor_name,
+                 reference_mode: str = 'custom',
+                 reference_value_kWh: float | None = None):
+        # ``source_sensor_name`` may be a sensor name (str) or a Sensor object.
+        super().__init__(name)
+        self.source_sensor_spec = source_sensor_name
+        self.source_sensor_name = source_sensor_name if isinstance(source_sensor_name, str) else source_sensor_name.name
+        self._source_sensor = None if isinstance(source_sensor_name, str) else source_sensor_name
+
+        valid_modes = {'custom', 'previous_day', 'past_average'}
+        if reference_mode not in valid_modes:
+            raise ValueError(f"reference_mode must be one of {valid_modes}, got '{reference_mode}'")
+        self.reference_mode = reference_mode
+
+        if reference_mode == 'custom':
+            if reference_value_kWh is None or reference_value_kWh <= 0:
+                raise ValueError("reference_value_kWh must be a positive number when reference_mode='custom'")
+            self._reference_kWh = float(reference_value_kWh)
+        else:
+            self._reference_kWh = None  # determined dynamically
+
+        # State tracking for dynamic modes
+        self._cumulative_today_kWh = 0.0
+        self._daily_totals_kWh: list[float] = []
+        self._current_day: int | None = None
+
+    def _resolve_refs(self, environment):
+        resolver = getattr(environment, 'resolve_sensor', None)
+        if resolver is not None:
+            self._source_sensor = resolver(self.source_sensor_spec)
+            self.source_sensor_name = self._source_sensor.name
+        self._validate_source_sensor(self._source_sensor)
+
+    def _validate_source_sensor(self, sensor):
+        """Hook for subclasses to validate the resolved source sensor type.
+        Default: no validation (any sensor accepted)."""
+        pass
+
+    def _get_source_sensor(self, environment):
+        if self._source_sensor is not None:
+            return self._source_sensor
+        sensor = environment.sensors.get(self.source_sensor_name)
+        if sensor is None:
+            raise ValueError(f"Sensor '{self.name}': source sensor '{self.source_sensor_name}' not found "
+                             f"in environment. Available sensors: {sorted(environment.sensors)}")
+        return sensor
+
+    def _get_current_day(self, state) -> int:
+        """Return the calendar-day index (days since simulation start)."""
+        if state.simulation_start_datetime is not None:
+            current_dt = state.simulation_start_datetime + pd.Timedelta(seconds=state.time)
+            start_dt = state.simulation_start_datetime
+            return (current_dt.normalize() - start_dt.normalize()).days
+        # Fallback: use time in seconds / 86400
+        return int(state.time // 86400)
+
+    def _get_reference_kWh(self) -> float:
+        """Return the reference daily consumption for the current measurement."""
+        if self.reference_mode == 'custom':
+            return self._reference_kWh
+        elif self.reference_mode == 'previous_day':
+            if self._daily_totals_kWh:
+                return self._daily_totals_kWh[-1]
+            return 1.0
+        elif self.reference_mode == 'past_average':
+            if self._daily_totals_kWh:
+                return float(np.mean(self._daily_totals_kWh))
+            return 1.0
+        raise RuntimeError("unreachable")
+
+    def measure(self, environment, state):
+        source_sensor = self._get_source_sensor(environment)
+        power_kW = source_sensor.get_measurement()
+        if power_kW is None:
+            raise ValueError(f"Source sensor {self.source_sensor_name} did not return a valid measurement")
+
+        # Integrate energy for the current step (power_kW * dt_s / 3600 = kWh)
+        energy_this_step_kWh = power_kW * state.time_step / 3600.0
+
+        # Detect day change
+        current_day = self._get_current_day(state)
+        if self._current_day is None:
+            self._current_day = current_day
+        elif current_day > self._current_day:
+            self._daily_totals_kWh.append(self._cumulative_today_kWh)
+            self._cumulative_today_kWh = 0.0
+            self._current_day = current_day
+
+        self._cumulative_today_kWh += energy_this_step_kWh
+
+        # Compute the ratio
+        reference = self._get_reference_kWh()
+        if reference and reference > 0:
+            self.current_measurement = self._cumulative_today_kWh / reference
+        else:
+            self.current_measurement = 0.0
+
+        return self.current_measurement
+
+    def reset(self):
+        super().reset()
+        self._cumulative_today_kWh = 0.0
+        self._daily_totals_kWh = []
+        self._current_day = None
+
+
+class HotWaterDemandRatioSensor(DemandRatioSensor):
+    """Demand-ratio sensor specialised for **hot-water** demand.
+
+    Extends :class:`DemandRatioSensor` with an additional ``'iea'`` reference
+    mode that reads the IEA DHW profiles CSV bundled with the package, and
+    validates that the source sensor is a heat-demand sensor
+    (``HotWaterDemandSensor`` or ``HeatPowerSensor``).
+
+    Parameters
+    ----------
+    name : str
+        Name of the sensor.
+    source_sensor_name : str | Sensor
+        Name (or object) of a heat-demand sensor whose power (kW) is integrated.
+    reference_mode : {'custom', 'iea', 'previous_day', 'past_average'}
+        How the reference daily consumption is determined.  In addition to the
+        three modes of the generic sensor, ``'iea'`` reads
+        ``DHW_profiles_IEA.csv`` and sums the column for ``iea_profile``.
+    reference_value_kWh : float, optional
+        Fixed reference daily consumption in kWh (required for ``'custom'``).
+    iea_profile : str, optional
+        IEA profile label (e.g. ``'S'``, ``'M'``, ``'L'``).  Required for
+        ``'iea'`` mode.
+
+    Attributes
+    ----------
+    current_measurement : float
+        The demand ratio (dimensionless, typically 0-1+).
+    """
+
+    reference_mode: Literal['custom', 'iea', 'previous_day', 'past_average']
+
+    def __init__(self, name: str, source_sensor_name,
+                 reference_mode: str = 'custom',
+                 reference_value_kWh: float | None = None,
+                 iea_profile: str | None = None):
+        valid_modes = {'custom', 'iea', 'previous_day', 'past_average'}
+        valid_iea_profiles = {'S', 'M', 'L'}
+        if reference_mode not in valid_modes:
+            raise ValueError(f"reference_mode must be one of {valid_modes}, got '{reference_mode}'")
+
+        if reference_mode == 'iea':
+            if iea_profile is None:
+                raise ValueError("iea_profile must be provided when reference_mode='iea'")
+            if iea_profile not in valid_iea_profiles:
+                raise ValueError(f"iea_profile must be one of {valid_iea_profiles}, got '{iea_profile}'")
+            # Resolve IEA reference eagerly so errors surface at construction time
+            iea_total = self._load_iea_daily_total(iea_profile)
+            # Defer to parent with 'custom' + the resolved value, then override mode
+            super().__init__(name, source_sensor_name,
+                             reference_mode='custom',
+                             reference_value_kWh=iea_total)
+            self.reference_mode = 'iea'
+            self.iea_profile = iea_profile
+        else:
+            super().__init__(name, source_sensor_name,
+                             reference_mode=reference_mode,
+                             reference_value_kWh=reference_value_kWh)
+            self.iea_profile = None
+
+    @staticmethod
+    def _load_iea_daily_total(profile: str) -> float:
+        """Read the IEA DHW profiles CSV and return the total daily energy
+        (kWh) for the requested profile column."""
+        path = files("energy_system_control.data") / "DHW_profiles_IEA.csv"
+        df = pd.read_csv(path, sep=';', index_col=0)
+        if profile not in df.columns:
+            raise ValueError(
+                f"IEA profile '{profile}' not found in DHW_profiles_IEA.csv. "
+                f"Available profiles: {list(df.columns)}"
+            )
+        # Each row is a 15-min slot in kWh; the daily total is the column sum.
+        return float(df[profile].sum())
+
+    def _validate_source_sensor(self, sensor):
+        """Ensure the source sensor measures heat demand."""
+        if sensor is None:
+            return  # will be caught later if still unresolved
+        if not isinstance(sensor, (HotWaterDemandSensor, HeatPowerSensor)):
+            raise TypeError(
+                f"HotWaterDemandRatioSensor '{self.name}': source sensor "
+                f"'{sensor.name}' must be a HotWaterDemandSensor or "
+                f"HeatPowerSensor, got {type(sensor).__name__}"
+            )
+
+    def _get_reference_kWh(self) -> float:
+        """Return the reference daily consumption (kWh) for the current step."""
+        if self.reference_mode in ('custom', 'iea'):
+            return self._reference_kWh
+        return super()._get_reference_kWh()
 

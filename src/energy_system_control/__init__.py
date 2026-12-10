@@ -17,7 +17,7 @@ from. components.controlled_components.emergency_flare import EmergencyFlare
 from .components.base import Bus
 from .controllers.base import HeaterControllerWithBandwidth, ChargeController
 from .controllers.rule_based import HeatPumpRuleBasedController, EngineRuleBasedController, ChargeControllerWithEngine, BatteryControllerAware, EngineOnOffController, BiogasEngineRuleBasedController, ModulatingFlareController
-from .sensors.sensors import Sensor, PowerSensor, ElectricPowerSensor, FlowTemperatureSensor, SOCSensor, TankTemperatureSensor, HotWaterDemandSensor, SensorWithMemory
+from .sensors.sensors import Sensor, PowerSensor, ElectricPowerSensor, HeatPowerSensor, FlowTemperatureSensor, SOCSensor, TankTemperatureSensor, HotWaterDemandSensor, SensorWithMemory, DemandRatioSensor, HotWaterDemandRatioSensor
 
 __all__ = [
     "Environment",
@@ -30,6 +30,6 @@ __all__ = [
     "HeatPumpLorentzEfficiency", "HeatPumpConstantEfficiency", "HeatPump", "Bus",
     "HeaterControllerWithBandwidth", "ChargeController", "BiogasEngineRuleBasedController",
     "HeatPumpRuleBasedController", "EmergencyFlare", "ModulatingFlareController",
-    "Sensor", "FlowTemperatureSensor", "PowerSensor", "TankTemperatureSensor", "SOCSensor", "ElectricPowerSensor", "HotWaterDemandSensor", "SensorWithMemory",
+    "Sensor", "FlowTemperatureSensor", "PowerSensor", "HeatPowerSensor", "TankTemperatureSensor", "SOCSensor", "ElectricPowerSensor", "HotWaterDemandSensor", "SensorWithMemory", "DemandRatioSensor", "HotWaterDemandRatioSensor",
     "GasGrid", "InternalCombustionEngine", "EngineRuleBasedController", "ChargeControllerWithEngine", "BatteryControllerAware", "EngineOnOffController"
 ]
