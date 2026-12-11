@@ -4,7 +4,7 @@ description: >-
   Load this skill when the user asks to write, modify, or extend code in the
   EnergySystemControl package — new functions, classes, methods, components,
   controllers, sensors, or simulation logic. Also load when the user asks to
-  implement a new feature, refactor existing code, or add tests for the
+  implement a new feature, refactor existing code, or fix bugs for the
   energy-system modelling library.
 ---
 
