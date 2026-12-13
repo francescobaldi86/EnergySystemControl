@@ -52,6 +52,8 @@ class Port():
                 return FuelPort(port_name)
             case 'biogas':
                 return BiogasPort(port_name)
+            case 'gas':
+                return GasPort(port_name)
             case _:
                 raise ValueError(f'Port type {port_type} not recognized')
 
@@ -102,4 +104,19 @@ class BiogasPort(FuelPort):
         self.methane_fraction=None 
         self.density=None
         self.attribute_names.append('methane_fraction')
+        self.attribute_names.append('density')
+
+class GasPort(Port):
+
+    LHV: float
+    density: float
+
+    def __init__(self, name):
+
+        super().__init__(name,['mass', 'chemical_energy', 'volume'])
+
+        self.LHV = None
+        self.density = None
+
+        self.attribute_names.append('LHV')
         self.attribute_names.append('density')

@@ -110,37 +110,72 @@ def test_caso_tutto_elettrico():
 
 class CookingStoveController(Controller):
 
-    def __init__(self,name, controlled_components,sensors, pv_min_power=1.0,biogas_min_soc=0.05):
+    def __init__(self,name, controlled_components,sensors, pv_min_power=1.0,biogas_min_soc=0.05,induction_max_power=0.76,biogas_max_power=0.6,gas_max_power=0.567):
         super().__init__( name=name, controlled_components=controlled_components, sensors=sensors)
 
         self.pv_min_power = pv_min_power
         self.biogas_min_soc = biogas_min_soc
+        self.induction_max_power = induction_max_power
+        self.biogas_max_power = biogas_max_power
+        self.gas_max_power = gas_max_power
 
     def _compute_action(self, state):
 
         pv_power = self.obs['PV_power']
         biogas_soc = self.obs['biogas_SOC']
         cooking_demand = abs(self.obs['cooking_demand'])
+        induction_power = 0.0
+        biogas_power = 0.0
+        gas_power = 0.0
 
+        remaining_demand = cooking_demand
+       
         # Priorità 1: fornello a induzione
         if pv_power >= self.pv_min_power:
-            return {'induction_stove': cooking_demand,'biogas_stove': 0.0,'gas_stove': 0.0}
-
+            induction_power = min(remaining_demand, self.induction_max_power)
+            remaining_demand -= induction_power
         # Priorità 2: fornello a biogas
-        elif biogas_soc > self.biogas_min_soc:
-            return {'induction_stove': 0.0,'biogas_stove': cooking_demand,'gas_stove': 0.0}
-
+        if biogas_soc > self.biogas_min_soc and remaining_demand > 0:
+            biogas_power = min(remaining_demand, self.biogas_max_power)
+            remaining_demand -= biogas_power
         # Priorità 3: fornello a gas naturale
-        else:
-            return {'induction_stove': 0.0,'biogas_stove': 0.0,'gas_stove': cooking_demand}
-        
+        if remaining_demand > 0:
+            gas_power = min(remaining_demand,self.gas_max_power)
+            remaining_demand -= gas_power
+
+        return {
+            'induction_stove': induction_power,
+            'biogas_stove': biogas_power,
+            'gas_stove': gas_power
+        }
+
+class CustomEnvironmentalProviderAdapter:
+
+    def __init__(self, provider):
+        self.provider = provider
+
+    def initialize(self, state, cfg):
+
+        from energy_system_control.core.base_environment import InitContext
+
+        ctx = InitContext(
+            environment=None,
+            state=state,
+            config=cfg
+        )
+
+        self.provider.initialize(ctx)
+
+    def __getattr__(self, name):
+        return getattr(self.provider, name)
+           
 def test_3_fornelli():
 
     components = [PVpanelFromPVGIS(name="pv_panel", installed_power=6.0, latitude=35.50, longitude=12.60, tilt=30, azimuth=0, loss=14, years=[2023], time_alignment="yearly"),
                   AnaerobicDigesterFromData(name="anaerobic_digester",data_path=str(DATA_DIR),filename="biogas_data_simulated_Lampedusa.csv", time_alignment="yearly"),
                   BiogasStorage(name="biogas_storage",capacity=1.0,initial_soc=0.5,initial_methane_fraction=0.6),
-                  esc.HeatPumpLorentzEfficiency(name="heat_pump",COP_design=2.6,Wdot_design=1.0,T_air_design=7,T_water_design=53),
-                  esc.MultiNodeHotWaterTank(name = 'hot_water_storage', tank_volume = 200),
+                  esc.HeatPumpLorentzEfficiency(name="heat_pump",COP_design=2.6,Qdot_design=1.0, T_air_design=7,T_water_design=53),
+                  esc.HotWaterStorage(name = 'hot_water_storage', max_temperature = 80, tank_volume = 200, T_0 = 45, convection_coefficient_losses = 0.0),
                   InductionStove(name="induction_stove",efficiency=0.9,max_power=0.76,source_type="electricity"),
                   GasStove(name="biogas_stove",efficiency=0.9,max_power=0.6, source_type='biogas'),
                   GasStove(name="gas_stove",efficiency=0.9,max_power=0.567),
@@ -182,11 +217,34 @@ def test_3_fornelli():
         ("heat_bus_heat_output_port","cooking_demand_heat_port"),
         ('mock_heat_grid_heat_port', "heat_bus_mock_grid_port")]
 
-    env_data_provider = CustomEnvironmentalProvider(
-        full_path = 'path_to_file',
-        column_names = {'temperature_ambient': 'nome_della_colonna_nel_file'}
-    )
+    csv_path = DATA_DIR.parent / "Lampedusa" / "Timeseries_35.518_12.630_SA3_32deg_4deg_2023_2023.csv"
 
+    # Leggo il file originale
+    df_weather = pd.read_csv(csv_path, skiprows=8)
+    
+    df_weather.columns = df_weather.columns.str.strip()
+
+    # Rinomino la colonna temporale
+    df_weather = df_weather.rename(columns={"time": "datetime"})
+    
+    # Converto il formato PVGIS in datetime
+    
+    mask = df_weather["datetime"].astype(str).str.match(r"^\d{8}:\d{4}$",na=False)
+
+    df_weather = df_weather.loc[mask].copy()
+    df_weather["datetime"] = pd.to_datetime(df_weather["datetime"],format="%Y%m%d:%H%M")
+    df_weather["datetime"] = df_weather["datetime"].apply(lambda x: x.replace(year=2025))
+    # Salvo il CSV corretto
+    df_weather = df_weather.rename(columns={"T2m": "temperature_ambient"})
+   
+    df_weather["temperature_cold_water"] = 15.0
+    csv_path_fixed = DATA_DIR / "weather_data_fixed.csv"
+    
+    df_weather.to_csv(csv_path_fixed, index=False)
+    
+    env_data_provider = CustomEnvironmentalProviderAdapter(CustomEnvironmentalProvider(full_path=str(csv_path_fixed),column_names=None))
+
+    
     # env = esc.Environment(components=components,controllers=controllers,sensors=sensors,connections=connections)
     env = esc.Environment(components=components,controllers=controllers,sensors=sensors,connections=connections, environmental_data_provider = env_data_provider)
 
@@ -197,7 +255,9 @@ def test_3_fornelli():
     results = sim.run()
 
     df_ports, df_controllers, df_sensors = results.to_dataframe()
+    from grafici import generate_seasonal_plots
 
+    generate_seasonal_plots(df_ports, df_sensors)
     print('Simulazione completata, yey!')
   
     assert df_ports is not None

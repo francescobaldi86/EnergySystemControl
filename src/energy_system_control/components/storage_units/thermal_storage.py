@@ -416,7 +416,7 @@ class MultiNodeHotWaterTank(HotWaterStorage):
         # ------------------------------------------------------------------
         # Assemble A
         # ------------------------------------------------------------------
-        A = np.zeros((3, n), dtype=np.float32)
+        A = np.zeros((3, n), dtype=np.float64)
         A[0, 1:] = gamma_heat + gamma_water
         A[1, :] = beta_heat + beta_water
         A[2, :-1] = alpha_heat + alpha_water
@@ -425,6 +425,7 @@ class MultiNodeHotWaterTank(HotWaterStorage):
     def _create_C_vector(self, state: SimulationState, inlet_water_flow: float):
         ambient_temperature = self.T_amb if self.located_inside else state.environmental_data.temperature_ambient
         total_heat_from_main_heating_source = self.ports[self.main_heat_input_port_name].flows['heat']
+        
         if self.aux_heat_input_port_name in self.ports.keys():
             total_heat_from_aux_heating_source = self.ports[self.aux_heat_input_port_name].flows['heat']
         else:
@@ -482,6 +483,12 @@ class MultiNodeHotWaterTank(HotWaterStorage):
             )
 
         if np.any(self.T_layer < Tmin) or np.any(self.T_layer > Tmax):
+            print("\n--- DEBUG HOT WATER STORAGE ---")
+            print("Time:", state.time)
+            print("Temperatures:", self.T_layer)
+            print("Min temperature:", min(self.T_layer))
+            print("Max temperature:", max(self.T_layer))
+
             raise RuntimeError(
                 f"{self.name}: physically unreasonable temperature at "
                 f"t={state.time}, step={state.time_id}, stage={stage}\n"
