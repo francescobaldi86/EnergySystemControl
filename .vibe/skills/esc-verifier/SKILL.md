@@ -32,15 +32,28 @@ Before verifying anything, familiarise yourself with the existing codebase:
 
 1. **Read the esc-programmer report** to understand what was supposed to be
    implemented and why.
-2. **Read the code** that esc-programmer wrote or modified. Understand the
+2. **Check the actual Git diff** to make sure you understand exactly what 
+   changed by running "git status" and "git diff".
+3. **Read the code** that esc-programmer wrote or modified. Understand the
    implementation before testing it.
-3. **Write and run tests** to check that the implementation behaves as
+4. **Write and run tests** to check that the implementation behaves as
    expected. Use the existing test suite (`pytest`) plus any additional tests
    you write to cover the new functionality. Run the code and observe the
    results.
-4. **Compare results against expectations** — both the stated requirements and
+5. **Compare results against expectations** — both the stated requirements and
    what the domain knowledge says should happen (correct physics, sensible
    control behaviour, proper units and sign conventions).
+
+The original user request is the authoritative specification.
+
+Do not assume that the programmer's report accurately describes
+the implementation or that the implementation satisfies the
+user's requirements.
+
+Independently inspect the source code and compare it with the
+original request.
+
+The programmer's report is supporting documentation only.
 
 ## Be thorough and critical
 
@@ -58,6 +71,31 @@ Before verifying anything, familiarise yourself with the existing codebase:
 - **Check default parameter paths.** For every optional parameter in the code
   under review, test the path where it is omitted. A default that crashes is
   a bug.
+
+Never assume that a passing test suite proves physical correctness.
+
+Independently assess the expected behaviour using:
+- Physical equations and conservation principles.
+- Dimensional analysis.
+- Documented units and sign conventions.
+- Analytical reference cases.
+- Existing package conventions.
+
+Where possible, use independent calculations to verify
+numerical results.
+
+## Aspects to check
+
+Every time you do a verification check, make sure to check the following aspects:
+- Software correctness (for example: does the method execute without errors?)
+- Functional correctness (for example: does the component produce the expected output?)
+- Numerical correctness (for example: are the calculations numerically accurate?)
+- Physical correctness (for example: does the model respect conservation laws?)
+- Integration correctness (for example: does the component work within the simulation framework?)
+- Performance (for example: does the modification introduce a computational bottleneck?)
+
+Do not always check all levels. Based on the request and on the modifications, understand
+which levels need to be checked
 
 ## Stochastic comparisons
 

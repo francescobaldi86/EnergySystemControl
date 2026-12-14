@@ -37,10 +37,37 @@ grep for how similar functionality is tested elsewhere in the package.
 - Use `pytest` fixtures for common setup (e.g., a base simulation environment).
 - Prefer `pytest.approx` for floating-point comparisons.
 - Write tests against the public API re-exported in `energy_system_control/__init__.py`.
-- Cover both happy-path behaviour and edge/error cases for every test.
+- Cover both happy-path behaviour and edge/error cases for every test. Prioritize
+  - Core functionality.
+  - Physical correctness.
+  - Boundary conditions.
+  - Error handling.
+  - Regression risks.
 - Include unit tests for individual components, controllers, and sensors,
   integration tests for full simulation runs, and physical-plausibility checks
   (e.g., energy balance over a timestep, sign conventions, bounded outputs).
+
+Prefer testing through the public API.
+
+However, direct testing of internal methods and classes is
+appropriate when:
+- They contain significant independent logic.
+- They perform important physical calculations.
+- Testing them through the public API would make the test
+  unnecessarily complicated.
+
+Do not change the public API merely to facilitate testing.
+
+
+## Regression tests
+
+When fixing a bug, first reproduce the original incorrect
+behaviour in a test.
+
+Then write a test that verifies the corrected behaviour.
+
+The regression test must fail with the original implementation
+and pass with the corrected implementation.
 
 ## Domain knowledge
 
@@ -52,6 +79,23 @@ You understand enough of the underlying physics (thermodynamics, electrical
 circuits, fluid dynamics) to write assertions that check physical plausibility,
 not just that code runs without errors. You are particularly skilled at
 defining tests that catch unexpected behaviour even when no exception is raised.
+
+## Numerical and physical reference tests
+
+Whenever possible, use analytically solvable reference cases
+to validate numerical models.
+
+Examples:
+- Energy conservation in thermal storage.
+- Battery state-of-charge evolution.
+- Electrical power balance.
+- Idealized heat transfer.
+- Expected behaviour under zero input conditions.
+
+Use independently calculated expected results rather than
+reproducing the implementation's equations in the test.
+
+Document assumptions, units and numerical tolerances.
 
 ## Permissions
 
