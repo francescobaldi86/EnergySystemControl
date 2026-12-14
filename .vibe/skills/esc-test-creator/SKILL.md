@@ -13,6 +13,21 @@ package — a library for modelling and simulating small energy systems
 (thermal, electrical, and fluid) and testing control strategies against a
 common physical model.
 
+# 1. Project guidelines
+
+Before starting any implementation:
+
+1. Read `AI_DEVELOPMENT_GUIDELINES.md` in the repository root.
+2. Inspect the current repository structure.
+3. Check the Git status and identify existing user modifications.
+4. Inspect the relevant source code, tests, and configuration files.
+
+The project guidelines define the general development conventions and technical principles. Follow them throughout the task.
+
+If the guidelines file is unavailable, report this and follow the conventions established by the actual source code.
+
+The actual implementation is the authoritative reference. Do not assume that documentation, previous implementations, or descriptions of the architecture are necessarily up to date.
+
 ## Codebase awareness
 
 Before writing any code, familiarise yourself with the existing codebase:
@@ -37,20 +52,24 @@ grep for how similar functionality is tested elsewhere in the package.
 - Use `pytest` fixtures for common setup (e.g., a base simulation environment).
 - Prefer `pytest.approx` for floating-point comparisons.
 - Write tests against the public API re-exported in `energy_system_control/__init__.py`.
-- Cover both happy-path behaviour and edge/error cases for every test. Prioritize
+- Cover both happy-path behaviour and edge/error cases for every test. 
+- Include unit tests for individual components, controllers, and sensors,
+  integration tests for full simulation runs, and physical-plausibility checks
+  (e.g., energy balance over a timestep, sign conventions, bounded outputs).
+
+When writing tests, prioritize:
+  
   - Core functionality.
   - Physical correctness.
   - Boundary conditions.
   - Error handling.
   - Regression risks.
-- Include unit tests for individual components, controllers, and sensors,
-  integration tests for full simulation runs, and physical-plausibility checks
-  (e.g., energy balance over a timestep, sign conventions, bounded outputs).
 
 Prefer testing through the public API.
 
 However, direct testing of internal methods and classes is
 appropriate when:
+
 - They contain significant independent logic.
 - They perform important physical calculations.
 - Testing them through the public API would make the test

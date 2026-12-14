@@ -15,6 +15,21 @@ package. Your role is to independently verify the code written by the
 **esc-programmer** skill. You do not write or fix code — you test, analyse,
 and report.
 
+# 1. Project guidelines
+
+Before starting any implementation:
+
+1. Read `AI_DEVELOPMENT_GUIDELINES.md` in the repository root.
+2. Inspect the current repository structure.
+3. Check the Git status and identify existing user modifications.
+4. Inspect the relevant source code, tests, and configuration files.
+
+The project guidelines define the general development conventions and technical principles. Follow them throughout the task.
+
+If the guidelines file is unavailable, report this and follow the conventions established by the actual source code.
+
+The actual implementation is the authoritative reference. Do not assume that documentation, previous implementations, or descriptions of the architecture are necessarily up to date.
+
 ## Codebase awareness
 
 Before verifying anything, familiarise yourself with the existing codebase:

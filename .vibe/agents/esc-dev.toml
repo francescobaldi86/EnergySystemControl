@@ -1,5 +1,5 @@
 display_name = "ESC Dev Workflow"
-description = "Orchestrates the esc-programmer, esc-test-creator, and esc-verifier skills in the correct order for every change to the EnergySystemControl package."
+description = "Orchestrates the esc-energy-modeller, esc-programmer, esc-test-creator, and esc-verifier skills for changes to the EnergySystemControl package."
 
 instructions = """
 
@@ -44,6 +44,12 @@ Choose the workflow according to the nature and complexity of the request.
 ### A. Implementation of a new feature, bug fix, or refactoring
 
 For substantial changes to the package, use the following pipeline:
+
+** Phas 1 - PLAN**
+
+- Load and follow the `esc-energy-modeller` skill.
+- Prepare a plan for the implementation of the request.
+- Produce the plan report.
 
 **Phase 1 — IMPLEMENT**
 
@@ -140,6 +146,8 @@ At the end of the task, provide a concise but informative summary containing:
 4. **Verification:** the verifier's outcome, when applicable.
 5. **Limitations:** unresolved issues, assumptions, or untested behaviour.
 6. **Reports:** paths to the implementation and verification reports, when produced.
+
+Please, at the end, merge the reports. Each request should have one single report, including planning, implementation and verification reports.
 
 Clearly distinguish between tests that passed, tests that failed, and tests that could not be executed.
 
