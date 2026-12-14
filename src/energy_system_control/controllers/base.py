@@ -78,7 +78,7 @@ class Controller(ABC):
 
     def get_obs(self, environment, state) -> Dict[str, Any]:
         self.obs = {var: sensor.get_measurement() for var, sensor in self.sensors.items()}
-        self.predictions = {var: predictor.predict(self.horizon, state) for var, predictor in self.predictors.items()}
+        self.predictions = {var: predictor.predict(state) for var, predictor in self.predictors.items()}
         return self.obs
 
     def _resolve_named(self, kind: str, names, pool: Dict[str, Any]) -> Dict[str, Any]:

@@ -16,6 +16,9 @@ class Sensor(ABC):
 
     def get_measurement(self):
         return self.current_measurement
+
+    def get_measurement_size(self):
+        return 1
     
     @abstractmethod
     def measure(self, environment, state):
@@ -274,6 +277,9 @@ class SensorWithMemory(Sensor):
         if resolver is not None:
             self._source_sensor = resolver(self.source_sensor_spec)
             self.source_sensor_name = self._source_sensor.name
+
+    def get_measurement_size(self):
+        return self.n_samples
 
     def measure(self, environment, state):
         """

@@ -85,7 +85,7 @@ class TestMLPredictorBase:
             ann_predictor.update(i * 900)
 
         # Make a prediction
-        predictions = ann_predictor.predict(1, SimulationState(time=10 * 900))
+        predictions = ann_predictor.predict(SimulationState(time=10 * 900))
 
         # Check if the prediction is a persistence forecast
         assert np.all(predictions == ann_predictor.buffer[-1])
@@ -96,20 +96,23 @@ class TestMLPredictorBase:
             ann_predictor.update(i * simulation_state.time_step)
 
         # Make a prediction
-        predictions = ann_predictor.predict(1, SimulationState(time=80 * 3600))
+        predictions = ann_predictor.predict(SimulationState(time=80 * 3600))
 
         # Check if the prediction is an array of the correct length
         assert isinstance(predictions, np.ndarray)
         assert len(predictions) == ann_predictor.prediction_horizon
 
-    def test_ann_based_predictor_predict_wrong_horizon(self, ann_predictor, simulation_state):
+    def test_ann_based_predictor_horizon_is_immutable(self, ann_predictor, simulation_state):
         # Add enough data to trigger training
         for i in range(int(80*3600/simulation_state.time_step)):  # 25 hours
             ann_predictor.update(i * 3600)
 
-        # Make a prediction with a wrong horizon
-        with pytest.raises(ValueError):
-            ann_predictor.predict(2, SimulationState(time=25 * 3600))
+        # The horizon is fixed at creation: it cannot be modified afterwards ...
+        with pytest.raises(AttributeError):
+            ann_predictor.prediction_horizon_h = 2
+        # ... and predict() no longer accepts a horizon argument
+        with pytest.raises(TypeError):
+            ann_predictor.predict(horizon_h=2, state=SimulationState(time=25 * 3600))
 
     def test_ann_based_predictor_encode_hour(self, ann_predictor):
         # Test the _encode_hour method
@@ -231,7 +234,6 @@ class TestMLPredictorPerformance:
                 
                 if tree_predictor.is_trained and len(tree_predictor.buffer) >= tree_predictor.window_size:
                     prediction = tree_predictor.predict(
-                        prediction_horizon_h,
                         SimulationState(time=(tree_train_samples + i) * time_step, time_step=time_step)
                     )
                     actual_horizon = tree_test_data[i:i+horizon_steps]
@@ -325,7 +327,6 @@ class TestMLPredictorPerformance:
                 
                 if ann_predictor.is_trained and len(ann_predictor.buffer) >= ann_predictor.window_size:
                     prediction = ann_predictor.predict(
-                        prediction_horizon_h,
                         SimulationState(time=(ann_train_samples + i) * time_step, time_step=time_step)
                     )
                     actual_horizon = ann_test_data[i:i+horizon_steps]
@@ -438,7 +439,6 @@ class TestMLPredictorPerformance:
             
             if predictor.is_trained and len(predictor.buffer) >= predictor.window_size:
                 pred = predictor.predict(
-                    prediction_horizon_h,
                     SimulationState(time=(train_samples + i) * time_step)
                 )
                 # Get actual values for the next 12 hours

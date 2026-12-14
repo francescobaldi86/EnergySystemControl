@@ -125,8 +125,8 @@ class TestAutocorrPredictorBase:
             time=0,
             time_step=900
         )
-        predictions = predictor.predict(0.5, state)
-        
+        predictions = predictor.predict(state)
+
         # Should return array with repeated last value
         assert isinstance(predictions, np.ndarray)
         assert len(predictions) == predictor.prediction_horizon
@@ -158,8 +158,8 @@ class TestAutocorrPredictorBase:
             time=(len(measurements) - 1) * 900,
             time_step=900
         )
-        predictions = predictor.predict(1, state)
-        
+        predictions = predictor.predict(state)
+
         # Verify output properties
         assert isinstance(predictions, np.ndarray)
         assert len(predictions) == predictor.prediction_horizon
@@ -189,29 +189,33 @@ class TestAutocorrPredictorBase:
             time=(len(measurements) - 1) * 900,
             time_step=900
         )
-        predictions = predictor.predict(0.5, state)
-        
+        predictions = predictor.predict(state)
+
         # All predictions should be non-negative
         assert np.all(predictions >= 0), "Predictions should be non-negative"
 
 
-    def test_AutocorrPredictor_horizon_mismatch(self, init_context_autocorr):
-        """Test that horizon mismatch raises ValueError."""
+    def test_AutocorrPredictor_horizon_is_immutable(self, init_context_autocorr):
+        """Test that the prediction horizon is fixed at creation and cannot be modified."""
         predictor = AutocorrPredictor(
             sensor_name="test_sensor",
             prediction_horizon_h=1,  # Model expects 1 hour
             lags_h=[1]
         )
-        
+
         predictor.initialize(init_context_autocorr)
         measurements = init_context_autocorr.environment.sensors['test_sensor'].measurements
         # Fill buffer
         for val in measurements:
             predictor.buffer.append(val)
-        
-        # Try to predict with different horizon - should raise ValueError
-        with pytest.raises(ValueError, match="Prediction horizon mismatch"):
-            predictor.predict(2, init_context_autocorr.state)  # Requesting 2 hours instead of 1
+
+        # The horizon cannot be changed after creation
+        assert predictor.prediction_horizon_h == 1
+        with pytest.raises(AttributeError):
+            predictor.prediction_horizon_h = 2
+        # predict() no longer accepts a horizon argument
+        with pytest.raises(TypeError):
+            predictor.predict(horizon_h=2, state=init_context_autocorr.state)
 
 
     def test_AutocorrPredictor_multiple_lags(self, init_context_autocorr):
@@ -237,8 +241,8 @@ class TestAutocorrPredictorBase:
             time=(len(measurements) - 1) * 900,
             time_step=900
         )
-        predictions = predictor.predict(1, state)
-        
+        predictions = predictor.predict(state)
+
         assert isinstance(predictions, np.ndarray)
         assert len(predictions) == predictor.prediction_horizon
         assert np.all(predictions >= 0)
@@ -297,7 +301,6 @@ class TestAutocorrPredictorDHW:
             
             if len(predictor.buffer) > max(predictor.lags_steps):
                 pred = predictor.predict(
-                    prediction_horizon_h,
                     SimulationState(time=(train_size + i) * time_step, time_step=time_step)
                 )
                 actual_horizon = test_data[i:i+horizon_steps]
@@ -404,7 +407,6 @@ class TestAutocorrPredictorDHW:
                 
                 if len(predictor.buffer) > max(predictor.lags_steps):
                     pred = predictor.predict(
-                        prediction_horizon_h,
                         SimulationState(time=(train_size + i) * time_step, time_step=time_step)
                     )
                     actual_horizon = test_data[i:i+horizon_steps]

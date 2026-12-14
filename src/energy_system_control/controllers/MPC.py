@@ -471,7 +471,7 @@ class MPCController_HybridDHW(MPCController):
     
     def safe_predict(self, predictor: Predictor | None, state: SimulationState, prediction_required_size: int):
         if predictor:  # If no predictor is loaded, it takes "None" value
-            pred = predictor.predict(self.horizon, state, self.optimization_time_step_h)
+            pred = predictor.predict(state, self.optimization_time_step_h)
             try:
                 pred = pred[:prediction_required_size]
             except (IndexError, TypeError):

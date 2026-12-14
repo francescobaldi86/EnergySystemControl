@@ -1,4 +1,5 @@
 bypass_tool_permissions = true
+default_agent = "esc-dev"
 applied_migrations = [
     "bash_read_only_defaults_v1",
 ]

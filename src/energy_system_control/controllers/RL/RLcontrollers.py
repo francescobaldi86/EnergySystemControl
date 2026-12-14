@@ -48,20 +48,23 @@ class RLController(Controller):
         predictors: Dict[str, str] = {},
         prediction_horizon: int = 1
     ):
-        super().__init__(name, controlled_components, sensors, predictors)
+        super().__init__(name, controlled_components, sensors, predictors=predictors)
         self.reward_function = reward_function if isinstance(reward_function, RewardFunction) else RewardFunction.make_reward(reward_function)
         if valid_states_function:
             self.valid_states_function = valid_states_function if isinstance(valid_states_function, ValidStatesFunction) else ValidStatesFunction(valid_states_function['control variable'], valid_states_function['config info'])
         else:
             self.valid_states_function = lambda x: self.agent.actions
         agent['config info']['exploration_policy'] = exploration_policy if isinstance(exploration_policy, ExplorationPolicy) else ExplorationPolicy.make_exploration_policy(exploration_policy)
-        self.agent = agent if isinstance(agent, RLAgent) else RLAgent.make_agent(agent)
+        self.agent = agent
         self.horizon = prediction_horizon
 
     def initialize(self, ctx: InitContext):
         super().initialize(ctx)
         self.last_state = None
         self.last_action = None
+        # Initialize agent if needed
+        if not isinstance(self.agent, RLAgent):
+            self.agent = RLAgent.make_agent(self.agent)
         # Initialize reward function if needed
         self.reward_function.initialize(ctx)
     
@@ -317,7 +320,14 @@ class RLControllerContinuous(RLController):
         self.include_hour_of_day = include_hour_of_day
         self.include_day_of_the_year = include_day_of_the_year
         self.include_time_between_state_switches = include_time_between_state_switches
-        super().__init__(name=name, controlled_components=controlled_components, sensors=sensors, agent=agent, predictors=predictors, reward_function=reward_function, exploration_policy=exploration_policy, valid_states_function=valid_states_function)
+        super().__init__(name=name, 
+                         controlled_components=controlled_components, 
+                         sensors=sensors, 
+                         agent=agent, 
+                         predictors=predictors, 
+                         reward_function=reward_function, 
+                         exploration_policy=exploration_policy, 
+                         valid_states_function=valid_states_function)
 
     def initialize(self, ctx):
         super().initialize(ctx)
@@ -405,16 +415,7 @@ class DoubleDeepQLearningController(RLControllerContinuous):
                 minimum_time_between_state_switches_h: Dict[str, float] | None = None,
                 predictors: Dict[str, str] = {},
                 ):
-        if state_dim is None:
-            # Auto-infer state dimension from sensors, predictors, and time features.
-            # Each scalar sensor contributes 1 feature; each predictor contributes 1.
-            state_dim = len(sensors) + len(predictors)
-            if include_hour_of_day:
-                state_dim += 2  # sin + cos
-            if include_day_of_the_year:
-                state_dim += 2  # sin + cos
-            if include_time_between_state_switches and minimum_time_between_state_switches_h:
-                state_dim += 2 * len(minimum_time_between_state_switches_h)  # time_since + mode per component
+        self.state_dim = state_dim
         agent_config = {'type': 'ddqn', 'config info': {**agent_config_info, 'state_dim': state_dim}}
         super().__init__(name=name,
                          agent=agent_config,
@@ -428,6 +429,28 @@ class DoubleDeepQLearningController(RLControllerContinuous):
                          include_hour_of_day=include_hour_of_day,
                          include_time_between_state_switches=include_time_between_state_switches,
                          minimum_time_between_state_switches_h=minimum_time_between_state_switches_h)
+
+    def initialize(self, ctx: InitContext):
+        if self.state_dim is None:
+            # Auto-infer the state dimension from sensors, predictors, and time features.
+            # Each sensor contributes its measurement size; each predictor contributes
+            # its prediction size over the controller's prediction horizon.
+            self.state_dim = 0
+            for sensor_name in self.sensor_names.values():
+                self.state_dim += ctx.environment.sensors[sensor_name].get_measurement_size()
+            for predictor_name in self.predictor_names.values():
+                self.state_dim += ctx.environment.predictors[predictor_name].get_prediction_size()
+            if self.include_hour_of_day:
+                self.state_dim += 2  # sin + cos
+            if self.include_day_of_the_year:
+                self.state_dim += 2  # sin + cos
+            if self.include_time_between_state_switches and self.minimum_time_between_state_switches:
+                self.state_dim += 2 * len(self.minimum_time_between_state_switches)  # time_since + mode per component
+            # The DQN network input size is needed when the agent is created:
+            # inject the inferred dimension into the agent configuration
+            if isinstance(self.agent, dict):
+                self.agent['config info']['state_dim'] = self.state_dim
+        super().initialize(ctx)
 
     def run_and_update_agent(self, state: SimulationState, RL_state, reward: float):
         if self.last_state is not None and self.previous_action is not None:

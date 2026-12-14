@@ -21,9 +21,19 @@ class Predictor(ABC):
     variable_to_predict: str | None
     name : str
 
-    def __init__(self, name: str, variable_to_predict: str):
+    def __init__(self, name: str, variable_to_predict: str, prediction_horizon_h: float):
+        if prediction_horizon_h <= 0:
+            raise ValueError(
+                f"Predictor '{name}': 'prediction_horizon_h' must be positive, got {prediction_horizon_h}"
+            )
         self.name = name
         self.variable_to_predict = variable_to_predict
+        self._prediction_horizon_h = float(prediction_horizon_h)
+
+    @property
+    def prediction_horizon_h(self) -> float:
+        """Fixed prediction horizon [h], set at creation. Read-only."""
+        return self._prediction_horizon_h
 
     def initialize(self, ctx):
         self.time_step_simulation = float(ctx.state.time_step)
@@ -31,20 +41,52 @@ class Predictor(ABC):
     
     def update(self):
         return None
-    
+
+    def get_prediction_size(self) -> int:
+        """
+        Return the number of scalar values that ``predict(state)`` returns at the
+        simulation time step (i.e. with ``time_step_prediction_h=None``):
+        the number of predicted time steps times the number of predicted variables.
+
+        This is the contribution of this predictor to a controller state vector
+        (e.g. part of the input size of a neural network in an RL controller).
+
+        Returns
+        -------
+        int
+            Total number of scalar prediction values (time steps x variables).
+
+        Raises
+        ------
+        ValueError
+            If the predictor has not been initialized yet (simulation time step unknown).
+        """
+        time_step_s = getattr(self, 'time_step_simulation', None)
+        if time_step_s is None:
+            raise ValueError(
+                f"Predictor '{self.name}' has not been initialized yet: the simulation "
+                "time step is unknown. Call initialize() first."
+            )
+        n_steps = int(round(self.prediction_horizon_h * 3600.0 / time_step_s))
+        return n_steps * self._get_n_variables()
+
+    def _get_n_variables(self) -> int:
+        """Number of variables contained in the prediction output."""
+        return len(safe_to_list(self.variable_to_predict))
+
     def predict(
         self,
-        horizon_h: float,  # In seconds
         state: SimulationState,
         time_step_prediction_h: float | None = None
     ) -> np.array:
         """
-        Return predictions from (now, now+horizon] on a dt grid.
+        Return predictions from (now, now+prediction_horizon_h] on a dt grid.
+        The horizon is fixed at creation and cannot be changed afterwards
+        (see the read-only ``prediction_horizon_h`` property).
 
         Output: DataFrame indexed by target timestamps, columns = variables.
         """
-        if horizon_h > self.prediction_horizon_h:
-            raise ValueError("Prediction horizon mismatch. The prediction horizon of the predictor should be larger than the required one")
+        return None
 
     def adjust_prediction_to_timestep(self, prediction_raw, time_step_prediction_h):
         """
@@ -123,14 +165,15 @@ class OfflineForecastPredictor(Predictor):
     dt_native_s: float
 
     def __init__(self,
-                 name: str, 
-                 forecast_df: pd.DataFrame, 
+                 name: str,
+                 forecast_df: pd.DataFrame,
                  variable_to_predict: str,
+                 prediction_horizon_h: float,
                  issue_level: str = "issue_time",
                  valid_level: str = "valid_time",
                  align: AlignMethod = "ffill"
                  ):
-        super().__init__(name = name, variable_to_predict = variable_to_predict)
+        super().__init__(name = name, variable_to_predict = variable_to_predict, prediction_horizon_h = prediction_horizon_h)
         self.forecast_df = forecast_df
         self.issue_level = issue_level
         self.valid_level = valid_level
@@ -166,19 +209,15 @@ class OfflineForecastPredictor(Predictor):
 
     def predict(
         self,
-        horizon_h: float,
         state: SimulationState,
         time_step_prediction_h: float | None = None
     ) -> np.array:
         """
-        Return predictions from (now, now+horizon] on a dt grid.
+        Return predictions from (now, now+prediction_horizon_h] on a dt grid.
+        The horizon is the one fixed at creation (``prediction_horizon_h``).
 
         Parameters:
         -----------
-        time : float
-            Current simulation time, in seconds.
-        horizon : float
-            The prediction horizon in hours.
         state : SimulationState
             The current state of the simulation (instance of the SimulationState class)
         time_step_prediction_h: float
@@ -196,11 +235,8 @@ class OfflineForecastPredictor(Predictor):
         ValueError
             If the forecast run does not cover the requested horizon with the specified time step.
         """
-        # Determine forecast horizon
-        idx = pd.IndexSlice
-        temp = self.forecast_df.loc[idx[self.forecast_df.index.levels[0][0], :], :]
-        self.prediction_horizon_h = (temp.index[-1][1] - temp.index[-1][0]).total_seconds() / 3_600
-        super().predict(horizon_h, state, time_step_prediction_h)
+        horizon_h = self.prediction_horizon_h
+        super().predict(state, time_step_prediction_h)
         # Determine best time for prediction
         now = state.simulation_start_datetime + pd.Timedelta(seconds=state.time)
         issue = self._select_issue_time(now)
@@ -314,13 +350,13 @@ class DailyProfilePredictor(Predictor):
     re-indexing the profile at every time step.
     """
 
-    def __init__(self, name: str, variable_to_predict: str, profile: pd.DataFrame):
+    def __init__(self, name: str, variable_to_predict: str, profile: pd.DataFrame, prediction_horizon_h: float = 24.0):
         self.check_raw_profile(profile)
         self.profile = profile.copy()
         self.profile.index = self.profile.index * 3600  # Converting profile indeces to seconds
         self.original_frequency = self.profile.index.to_series().diff().median()
-        super().__init__(name = name, variable_to_predict=variable_to_predict)
-        self.prediction_horizon_h = 24.0  # the profile repeats daily
+        # the profile repeats daily, so the default horizon is 24 h
+        super().__init__(name = name, variable_to_predict=variable_to_predict, prediction_horizon_h=prediction_horizon_h)
         self._columns = self.profile.columns.get_indexer(safe_to_list(self.variable_to_predict))
         if (self._columns < 0).any():
             raise KeyError(f"Variables {safe_to_list(self.variable_to_predict)} not in profile columns {list(self.profile.columns)}")
@@ -360,14 +396,12 @@ class DailyProfilePredictor(Predictor):
             n_days = int(np.ceil(n_needed / self._n_day))
             self._cache_values = np.tile(self._day_tile, (n_days, 1))
 
-    def predict(self, horizon_h, state, time_step_prediction_h: float | None = None):
+    def predict(self, state, time_step_prediction_h: float | None = None):
         """
-        Return predictions from (now, now+horizon] on a dt grid.
+        Return predictions from (now, now+prediction_horizon_h] on a dt grid.
 
         Parameters:
         -----------
-        horizon_h : float
-            The prediction horizon in hours.
         state : SimulationState
             The current state of the simulation.
         time_step_prediction_h : float | None
@@ -378,14 +412,14 @@ class DailyProfilePredictor(Predictor):
         np.array
             A Numpy array containing the predictions for the specified variable over the prediction horizon.
         """
-        super().predict(horizon_h, state, time_step_prediction_h)
+        super().predict(state, time_step_prediction_h)
         # Determine the current time
         if state.simulation_start_datetime is None:
             raise(ValueError("Simulation start datetime not set in state."))
         now = state.simulation_start_datetime + pd.Timedelta(seconds=state.time)
 
         dt = state.time_step
-        n_steps = int(horizon_h * 3600 / dt)
+        n_steps = int(self.prediction_horizon_h * 3600 / dt)
         end = now + pd.Timedelta(seconds=n_steps * dt)
 
         # The repeated profile is precomputed once; here we only slice it
@@ -406,8 +440,8 @@ class DailyProfilePredictor(Predictor):
 
 class PerfectTimeSeriesPredictor(Predictor):
     data_source: str
-    def __init__(self, name: str, data_source: str, ts_data: TimeSeriesData | None = None, read_component: str | None = None, variable_to_predict: str = None):
-        super().__init__(name = name, variable_to_predict=variable_to_predict)
+    def __init__(self, name: str, data_source: str, prediction_horizon_h: float, ts_data: TimeSeriesData | None = None, read_component: str | None = None, variable_to_predict: str = None):
+        super().__init__(name = name, variable_to_predict=variable_to_predict, prediction_horizon_h=prediction_horizon_h)
         self.data_source = data_source
         self.ts_data = ts_data
         self.read_component = read_component
@@ -422,15 +456,22 @@ class PerfectTimeSeriesPredictor(Predictor):
                 raise KeyError(f'Data source {self.data_source} not among the admissible options: ["component data", "external data"]')
         super().initialize(ctx)
 
+    def _get_n_variables(self) -> int:
+        # predict() slices the underlying data array, so a 2-D data array
+        # contributes all of its columns to the prediction output
+        data = getattr(self, 'data', None)
+        if data is not None and np.ndim(data) == 2:
+            return int(data.shape[1])
+        return super()._get_n_variables()
+
     def predict(
         self,
-        horizon_h: float,
         state: SimulationState,
         time_step_prediction_h: float | None = None,
     ) -> np.ndarray:
-        self.prediction_horizon_h = horizon_h
-        super().predict(horizon_h, state, time_step_prediction_h)
+        super().predict(state, time_step_prediction_h)
         """Return source data averaged over the requested prediction time step."""
+        horizon_h = self.prediction_horizon_h
         prediction_at_simulation_time_step = self.data[state.time_id: np.where(state.time_vector_for_prediction == state.time + horizon_h*3600)[0][0]]
         prediction = self.adjust_prediction_to_timestep(prediction_at_simulation_time_step, time_step_prediction_h)
         return prediction
@@ -440,11 +481,13 @@ class PerfectTimeSeriesPredictor(Predictor):
         cls,
         name: str,
         read_component: str,
+        prediction_horizon_h: float,
         variable_to_predict: str = None,
         **kwargs
     ):
-        return cls(name = name, 
+        return cls(name = name,
                    data_source = 'component data',
+                   prediction_horizon_h = prediction_horizon_h,
                    read_component = read_component,
                    variable_to_predict = variable_to_predict,
                     **kwargs)
@@ -454,9 +497,10 @@ class PerfectTimeSeriesPredictor(Predictor):
         cls,
         name: str,
         variable_to_predict: str,
+        prediction_horizon_h: float,
         time_alignment: TimeAlignment,
         df: pd.DataFrame | pd.Series,
-        var_type: VariableType = "energy", 
+        var_type: VariableType = "energy",
         var_unit: VariableUnit = 'kWh',
         column_name: str | None = None,
         **kwargs
@@ -561,11 +605,10 @@ class MLBasedPredictor(Predictor):
         if name is None:
             name = sensor_name
 
-        super().__init__(name=name, variable_to_predict=sensor_name)
+        super().__init__(name=name, variable_to_predict=sensor_name, prediction_horizon_h=prediction_horizon_h)
 
         self.model_type = model_type
 
-        self.prediction_horizon_h = prediction_horizon_h
         self.prediction_horizon = None
 
         self.sensor_name = sensor_name
@@ -629,6 +672,8 @@ class MLBasedPredictor(Predictor):
         self.sensor = ctx.environment.sensors[self.sensor_name]
 
         super().initialize(ctx)
+
+    # ------------------------------------------------------------------
 
     # ------------------------------------------------------------------
 
@@ -704,9 +749,9 @@ class MLBasedPredictor(Predictor):
 
     # ------------------------------------------------------------------
 
-    def predict(self, horizon_h: float, state: SimulationState, time_step_prediction_h: float | None = None):
+    def predict(self, state: SimulationState, time_step_prediction_h: float | None = None):
 
-        super().predict(horizon_h, state, time_step_prediction_h)
+        super().predict(state, time_step_prediction_h)
 
         self.update(state.time)
 
@@ -782,10 +827,9 @@ class AutocorrPredictor(Predictor):
     ):
         if name is None:
             name = sensor_name
-        super().__init__(name=name, variable_to_predict=sensor_name)
+        super().__init__(name=name, variable_to_predict=sensor_name, prediction_horizon_h=prediction_horizon_h)
 
         self.sensor_name = sensor_name
-        self.prediction_horizon_h = prediction_horizon_h
         self.lags_h = lags_h
 
         # Internal
@@ -811,14 +855,12 @@ class AutocorrPredictor(Predictor):
         self.time_buffer.append(time_s)
 
     # ---------------- Predict ----------------
-    def predict(self, horizon_h: float, state, time_step_prediction_h: float | None = None):
+    def predict(self, state, time_step_prediction_h: float | None = None):
         """
         Predict future values using weighted average based on autocorrelation.
 
         Parameters
         ----------
-        horizon_h : float
-            Prediction horizon in hours.
         state : SimulationState
             Current simulation state (provides current time).
         time_step_prediction_h : float | None, optional
@@ -829,7 +871,7 @@ class AutocorrPredictor(Predictor):
         np.ndarray
             Predicted values for each step in the horizon.
         """
-        super().predict(horizon_h, state, time_step_prediction_h)
+        super().predict(state, time_step_prediction_h)
 
         # append latest measurement
         self.update(state.time)
@@ -885,10 +927,9 @@ class ProfileARPredictor(Predictor):
         if name is None:
             name = sensor_name
 
-        super().__init__(name=name, variable_to_predict=sensor_name)
+        super().__init__(name=name, variable_to_predict=sensor_name, prediction_horizon_h=prediction_horizon_h)
 
         self.sensor_name = sensor_name
-        self.prediction_horizon_h = prediction_horizon_h
         self.residual_lags_h = residual_lags_h
         self.buffer_size_h = buffer_size_h
 
@@ -986,9 +1027,9 @@ class ProfileARPredictor(Predictor):
 
     # ------------------------------------------------------------------
 
-    def predict(self, horizon_h: float, state, time_step_prediction_h: float | None = None):
+    def predict(self, state, time_step_prediction_h: float | None = None):
 
-        super().predict(horizon_h, state)
+        super().predict(state)
 
         self.update(state.time)
 

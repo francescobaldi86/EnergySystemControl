@@ -89,8 +89,8 @@ def test_MPC_HybridDHW_application(test_components, test_sensors):
         ('inverter_grid_input_port', 'electric_grid_electricity_port'),
         ('inverter_ESS_port', 'battery_electricity_port')
     ]
-    predictors = [PerfectTimeSeriesPredictor(name = 'pv_power_predictor', data_source = 'component data', read_component = 'pv_panels'), 
-                  PerfectTimeSeriesPredictor(name = 'dhw_demand_predictor', data_source = 'component data', read_component = 'demand_DHW')]
+    predictors = [PerfectTimeSeriesPredictor(name = 'pv_power_predictor', data_source = 'component data', read_component = 'pv_panels', prediction_horizon_h = 24), 
+                  PerfectTimeSeriesPredictor(name = 'dhw_demand_predictor', data_source = 'component data', read_component = 'demand_DHW', prediction_horizon_h = 24)]
     # Create environment
     env = esc.Environment(components=test_components, controllers = controllers, sensors=test_sensors, connections=connections, predictors=predictors)  # dt = 60 s
     # Create simulator object
@@ -229,8 +229,8 @@ def test_MPC_perfect_vs_HybridAR_predictors(test_components, test_sensors):
     ]
     
     predictors_perfect = [
-        PerfectTimeSeriesPredictor(name = 'pv_power_predictor', data_source = 'component data', read_component = 'pv_panels'), 
-        PerfectTimeSeriesPredictor(name = 'dhw_demand_predictor', data_source = 'component data', read_component = 'demand_DHW')]
+        PerfectTimeSeriesPredictor(name = 'pv_power_predictor', data_source = 'component data', read_component = 'pv_panels', prediction_horizon_h = 24), 
+        PerfectTimeSeriesPredictor(name = 'dhw_demand_predictor', data_source = 'component data', read_component = 'demand_DHW', prediction_horizon_h = 24)]
     components_perfect = copy.deepcopy(test_components)
     sensors_perfect = copy.deepcopy(test_sensors)
     env_perfect = esc.Environment(
@@ -396,6 +396,6 @@ def test_sensors():
 @pytest.fixture
 def test_predictors():
     test_predictors = [
-            PerfectTimeSeriesPredictor(name = 'pv_power_predictor', data_source = 'component data', read_component = 'pv_panels'), 
-            PerfectTimeSeriesPredictor(name = 'dhw_demand_predictor', data_source = 'component data', read_component = 'demand_DHW')]
+            PerfectTimeSeriesPredictor(name = 'pv_power_predictor', data_source = 'component data', read_component = 'pv_panels', prediction_horizon_h = 24), 
+            PerfectTimeSeriesPredictor(name = 'dhw_demand_predictor', data_source = 'component data', read_component = 'demand_DHW', prediction_horizon_h = 24)]
     return test_predictors

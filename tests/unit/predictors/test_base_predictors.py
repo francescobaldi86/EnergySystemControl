@@ -15,10 +15,11 @@ class TestOfflineForecastPredictor:
             name="test_predictor",
             forecast_df=forecast_df,
             variable_to_predict="DHI",
+            prediction_horizon_h=2,
             align="ffill"
         )
-        horizon = 2  # 2 hours
-        predictions = predictor.predict(horizon, simulation_state)
+        horizon = predictor.prediction_horizon_h  # 2 hours
+        predictions = predictor.predict(simulation_state)
 
         assert isinstance(predictions, pd.Series)
         assert len(predictions) == int(horizon * 3600 / simulation_state.time_step)
@@ -27,7 +28,8 @@ class TestOfflineForecastPredictor:
         predictor = OfflineForecastPredictor(
             name="test_predictor",
             forecast_df=forecast_df,
-            variable_to_predict="DHI"
+            variable_to_predict="DHI",
+            prediction_horizon_h=24
         )
         now = pd.Timestamp("2026-01-02 12:00:00")
         issue_time = predictor._select_issue_time(now)
@@ -37,10 +39,11 @@ class TestOfflineForecastPredictor:
         predictor = OfflineForecastPredictor(
             name="test_predictor",
             forecast_df=forecast_df,
-            variable_to_predict="MISSING_VAR"
+            variable_to_predict="MISSING_VAR",
+            prediction_horizon_h=2
         )
         with pytest.raises(KeyError):
-            predictor.predict(2, simulation_state)
+            predictor.predict(simulation_state)
 
 
 class TestDailyProfilePredictor:
@@ -64,8 +67,8 @@ class TestDailyProfilePredictor:
             time_step=900  # 15 minutes
         )
 
-        horizon = 24  # 24 hours
-        predictions = predictor.predict(horizon, state)
+        horizon = predictor.prediction_horizon_h  # 24 hours by default
+        predictions = predictor.predict(state)
 
         assert isinstance(predictions, np.ndarray)
         assert len(predictions) == int(horizon * 3600 / state.time_step)

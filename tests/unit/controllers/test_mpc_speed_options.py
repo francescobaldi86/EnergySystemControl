@@ -41,8 +41,8 @@ def sensors():
 @pytest.fixture
 def predictors():
     return [
-        PerfectTimeSeriesPredictor(name='pv_power_predictor', data_source='component data', read_component='pv_panels'),
-        PerfectTimeSeriesPredictor(name='dhw_demand_predictor', data_source='component data', read_component='demand_DHW'),
+        PerfectTimeSeriesPredictor(name='pv_power_predictor', data_source='component data', read_component='pv_panels', prediction_horizon_h=24),
+        PerfectTimeSeriesPredictor(name='dhw_demand_predictor', data_source='component data', read_component='demand_DHW', prediction_horizon_h=24),
     ]
 
 

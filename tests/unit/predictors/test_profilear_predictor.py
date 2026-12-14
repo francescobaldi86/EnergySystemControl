@@ -117,8 +117,8 @@ class TestProfileARPredictorBase:
         assert predictor.residual_lags_h == [1, 24]
         assert predictor.buffer_size_h == 24 * 14  # 2 weeks default
 
-    def test_predict_raises_on_mismatch_horizon(self, init_context_synthetic):
-        """Test that predict raises on horizon mismatch."""
+    def test_predict_horizon_is_immutable(self, init_context_synthetic):
+        """Test that the horizon is fixed at creation and cannot be changed afterwards."""
         init_ctx, sim_state, dt = init_context_synthetic
         
         predictor = ProfileARPredictor(
@@ -127,8 +127,12 @@ class TestProfileARPredictorBase:
         )
         predictor.initialize(init_ctx)
         
-        # Try to predict with wrong horizon
-        with pytest.raises(ValueError, match="Prediction horizon mismatch"):
+        assert predictor.prediction_horizon_h == 2
+        # The horizon cannot be modified after creation
+        with pytest.raises(AttributeError):
+            predictor.prediction_horizon_h = 4.0
+        # predict() no longer accepts a horizon argument
+        with pytest.raises(TypeError):
             predictor.predict(horizon_h=4.0, state=sim_state)
 
     def test_predict_returns_array(self, init_context_synthetic, synthetic_daily_pattern):
@@ -153,10 +157,10 @@ class TestProfileARPredictorBase:
         predictor._train()
         
         # Make prediction
-        prediction = predictor.predict(horizon_h=2.0, state=sim_state)
-        
+        prediction = predictor.predict(state=sim_state)
+
         assert isinstance(prediction, np.ndarray)
-        expected_length = int(2.0 * 3600 / dt)
+        expected_length = int(predictor.prediction_horizon_h * 3600 / dt)
         assert len(prediction) == expected_length
 
     def test_predict_non_negative_output(self, init_context_synthetic):
@@ -184,7 +188,7 @@ class TestProfileARPredictorBase:
         predictor._train()
         
         # Make prediction
-        prediction = predictor.predict(horizon_h=1.0, state=sim_state)
+        prediction = predictor.predict(state=sim_state)
         
         assert np.all(prediction >= 0), "All predictions should be non-negative"
 
@@ -205,7 +209,7 @@ class TestProfileARPredictorBase:
             predictor.time_buffer.append(i * dt)
         
         # Make prediction without training
-        prediction = predictor.predict(horizon_h=1.0, state=sim_state)
+        prediction = predictor.predict(state=sim_state)
         
         # Should return last value repeated
         assert isinstance(prediction, np.ndarray)
@@ -336,7 +340,7 @@ class TestProfileARPredictorDHWDemand:
         predictor._train()
         
         # Make prediction
-        prediction = predictor.predict(horizon_h=prediction_horizon_h, state=sim_state)
+        prediction = predictor.predict(state=sim_state)
         
         assert isinstance(prediction, np.ndarray)
         expected_length = int(prediction_horizon_h * 3600 / dt)
@@ -389,8 +393,8 @@ class TestProfileARPredictorDHWDemand:
             time_step=dt
         )
         
-        morning_pred = predictor.predict(horizon_h=prediction_horizon_h, state=morning_state)
-        evening_pred = predictor.predict(horizon_h=prediction_horizon_h, state=evening_state)
+        morning_pred = predictor.predict(state=morning_state)
+        evening_pred = predictor.predict(state=evening_state)
         
         # Both should be arrays
         assert isinstance(morning_pred, np.ndarray)
@@ -514,7 +518,6 @@ class TestPredictorComparison:
             
             if profilear_predictor.is_trained and len(profilear_predictor.buffer) >= 100:
                 prediction = profilear_predictor.predict(
-                    horizon_h=prediction_horizon_h,
                     state=SimulationState(
                         time=(train_steps + i) * dt,
                         time_step=dt
@@ -578,7 +581,6 @@ class TestPredictorComparison:
             
             if len(autocorr_predictor.buffer) >= 100:
                 prediction = autocorr_predictor.predict(
-                    horizon_h=prediction_horizon_h,
                     state=SimulationState(
                         time=(train_steps + i) * dt,
                         time_step=dt
@@ -628,7 +630,8 @@ class TestPredictorComparison:
         standard_profile_predictor = DailyProfilePredictor(
             name="standard_profile",
             variable_to_predict="demand",
-            profile=profile_df
+            profile=profile_df,
+            prediction_horizon_h=prediction_horizon_h
         )
         
         # Make predictions
@@ -643,7 +646,6 @@ class TestPredictorComparison:
             )
             
             prediction = standard_profile_predictor.predict(
-                horizon_h=prediction_horizon_h,
                 state=state
             )
             actual = test_data[i:i+horizon_steps]
@@ -754,7 +756,6 @@ class TestPredictorComparison:
             
             if profilear_pred.is_trained and len(profilear_pred.buffer) >= 100:
                 p_pred = profilear_pred.predict(
-                    horizon_h=prediction_horizon_h,
                     state=SimulationState(time=(split_point + i) * dt, time_step=dt)
                 )
                 profilear_results.append(p_pred)
@@ -765,7 +766,6 @@ class TestPredictorComparison:
             
             if len(autocorr_pred.buffer) >= 100:
                 a_pred = autocorr_pred.predict(
-                    horizon_h=prediction_horizon_h,
                     state=SimulationState(time=(split_point + i) * dt, time_step=dt)
                 )
                 autocorr_results.append(a_pred)
