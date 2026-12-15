@@ -17,7 +17,7 @@ The project models and simulates small energy systems, including thermal, electr
 
 Before a substantial task:
 
-1. Read the repository-root `AI_DEVELOPMENT_GUIDELINES.md`.
+1. Read `.vibe/AI_DEVELOPMENT_GUIDELINES.md`.
 2. Inspect the repository structure and relevant source files, documentation, and tests.
 3. Identify existing models, conventions, abstractions, and equations that may already address the problem.
 4. Treat the current source code and explicit user requirements as authoritative for project-specific behaviour.

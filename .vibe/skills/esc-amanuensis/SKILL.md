@@ -22,9 +22,9 @@ verifiable in the code you are documenting.
 
 ## 1. Project awareness (mandatory before writing)
 
-1. Read `docs/AI_DEVELOPMENT_GUIDELINES.md` in the repository root, in
-   particular §3 (design/documentation conventions), §4 (units and physical
-   conventions), and §12 (documentation and reporting).
+1. Read `.vibe/AI_DEVELOPMENT_GUIDELINES.md`, in particular §3 (design/
+   documentation conventions), §4 (units and physical conventions), and §12
+   (documentation and reporting).
 2. Inspect the repository structure and `git status` to identify pre-existing
    user modifications — never overwrite or reformat them.
 3. Read the file(s) you are documenting **end to end** before writing
@@ -150,10 +150,11 @@ it is implemented (§12 of the guidelines):
   API changes, update the example so it stays runnable — verify names against
   `__init__.py` `__all__` and, where feasible, run the example. Keep the
   "Time and units" section accurate (hours, kelvin, kWh).
-- `docs/*.md`: technical documents (e.g. `AI_DEVELOPMENT_GUIDELINES.md`)
-  describe conventions for developers. Update them only when a stable
+- `docs/*.md`: user-facing documentation (index, installation, quickstart, API
+  reference under `docs/api/`). The developer guidelines live at
+  `.vibe/AI_DEVELOPMENT_GUIDELINES.md` — update them only when a stable
   project-wide convention changes; module-specific behaviour belongs in
-  docstrings, not here.
+  docstrings, not there.
 - Example/simulation scripts (user-side, e.g. a `control_comparison.py` that
   assembles an `esc.Environment` and runs several control scenarios): add a
   module-level docstring describing the purpose, the list of scenarios, the

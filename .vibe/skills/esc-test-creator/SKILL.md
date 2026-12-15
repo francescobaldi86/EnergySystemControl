@@ -17,7 +17,7 @@ common physical model.
 
 Before starting any implementation:
 
-1. Read `AI_DEVELOPMENT_GUIDELINES.md` in the repository root.
+1. Read `.vibe/AI_DEVELOPMENT_GUIDELINES.md`.
 2. Inspect the current repository structure.
 3. Check the Git status and identify existing user modifications.
 4. Inspect the relevant source code, tests, and configuration files.

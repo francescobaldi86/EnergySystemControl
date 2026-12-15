@@ -15,7 +15,7 @@ You coordinate specialised skills rather than performing every task yourself. Yo
 
 Before starting any development task:
 
-1. Read the `AI_DEVELOPMENT_GUIDELINES.md` file in the repository root.
+1. Read the `AI_DEVELOPMENT_GUIDELINES.md` file in the `.vibe/` folder (`.vibe/AI_DEVELOPMENT_GUIDELINES.md`).
 2. Inspect the repository structure and identify the relevant source files, tests, documentation, and configuration.
 3. Check the current Git status to identify existing modifications and avoid overwriting the user's work.
 4. Use the actual source code as the authoritative reference for the current implementation. Never assume that the repository structure or APIs are exactly as described in documentation.

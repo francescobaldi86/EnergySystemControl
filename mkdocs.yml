@@ -1,0 +1,18 @@
+site_name: Energy System Control
+site_description: Python library for energy system modelling and control
+
+theme:
+  name: material
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            show_source: true
+            show_root_heading: true
+            members_order: source
+            docstring_style: numpy
+            merge_init_into_class: true

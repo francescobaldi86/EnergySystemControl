@@ -17,7 +17,7 @@ The project is a scientific modelling and simulation framework for small energy 
 
 Before implementing:
 
-1. Read the repository-root `AI_DEVELOPMENT_GUIDELINES.md`.
+1. Read `.vibe/AI_DEVELOPMENT_GUIDELINES.md`.
 2. Inspect repository structure and Git status.
 3. Read relevant source files, tests, and documentation.
 4. Identify parent classes, interfaces, collaborators, callers, similar implementations, and public exports.

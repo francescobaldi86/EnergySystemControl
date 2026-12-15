@@ -41,7 +41,11 @@ energy_system_control/
 │       └── ...
 ├── tests/
 ├── docs/
-└── reports/
+├── reports/
+└── .vibe/
+    ├── AI_DEVELOPMENT_GUIDELINES.md   (this document)
+    ├── agents/
+    └── skills/
 
 This is an indicative overview, not an exhaustive or authoritative inventory of every module. The checked-out repository is the source of truth.
 

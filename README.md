@@ -18,23 +18,21 @@ The model is assembled from components connected through typed ports. A simulati
 
 ## Installation
 
-The package requires Python 3.10 or newer. Install the released package with:
+The package requires Python 3.10 or newer. It is **not yet published on PyPI**, so install it from a local clone of the repository (or your fork of it) — see [docs/installation.md](docs/installation.md) for the full step-by-step instructions.
 
-```bash
-pip install energy-system-control
-```
-
-For development, clone the repository and install it in editable mode:
+For users:
 
 ```bash
 git clone https://github.com/francescobaldi86/EnergySystemControl.git
 cd EnergySystemControl
-pip install -e .
+pip install .
 ```
 
-The development dependencies can be installed with:
+For development, clone the repository and install it in editable mode with the development dependencies:
 
 ```bash
+git clone https://github.com/francescobaldi86/EnergySystemControl.git
+cd EnergySystemControl
 pip install -e ".[dev]"
 ```
 
