@@ -1,3 +1,33 @@
+"""
+Predictors of future time-series values, used by controllers (MPC, RL, ...) to
+anticipate e.g. weather, prices or demands over a fixed horizon.
+
+Every predictor forecasts one or more variables over the fixed horizon
+``prediction_horizon_h``, i.e. on the time interval (now, now + horizon], on
+the simulation time-step grid or on a coarser grid that is an integer
+multiple of it. ``predict(state, time_step_prediction_h)`` returns the
+predictions as a numpy array in the units of the source data.
+
+Time conventions: user-facing durations (``prediction_horizon_h``,
+``time_step_prediction_h``, ``window_size_h``, ...) are given in hours [h]
+and converted internally to seconds via multiplication by 3600; the
+simulation state time and time step (``state.time``, ``state.time_step``) are
+already in seconds [s]. Power and energy are expressed in [kW] and [kJ].
+
+Main classes provided by this module:
+
+- ``Predictor``: abstract base class defining the common interface.
+- ``OfflineForecastPredictor``: serves pre-computed forecast runs stored in a
+  DataFrame with a (issue_time, valid_time) MultiIndex.
+- ``DailyProfilePredictor``: repeats a fixed daily profile every day.
+- ``PerfectTimeSeriesPredictor``: "perfect" predictions taken from component
+  or external time-series data.
+- ``MLBasedPredictor``: scikit-learn regressor (ANN or tree-based) trained
+  online on the history of a sensor.
+- ``AutocorrPredictor``: forecasts from lagged (autocorrelated) past values.
+- ``ProfileARPredictor``: average weekly profile plus autoregressive residual
+  correction.
+"""
 from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -14,14 +44,53 @@ from energy_system_control.sim.state import SimulationState
 from energy_system_control.core.base_classes import TimeSeriesData
 from energy_system_control.helpers import *
 
+# Alignment methods for resampling a forecast run onto the target grid.
+# Note: OfflineForecastPredictor._align_to_grid implements only "ffill" and
+# "linear"; any other value (including "raise") raises ValueError.
 AlignMethod = Literal["raise", "ffill", "linear"]
+# ANN model variants (legacy alias; MLBasedPredictor selects its model via model_type)
 ANNModelType = Literal["pure regressor", "regressor-classifier"]
 
 class Predictor(ABC):
+    """
+    Abstract base class for all predictors.
+
+    A predictor forecasts one or more variables over a horizon that is fixed at
+    creation (``prediction_horizon_h``) and cannot be changed afterwards; the
+    predictions cover the time interval (now, now + prediction_horizon_h].
+
+    Units and conventions: the horizon and the optional prediction time step are
+    user-facing durations in hours [h], converted internally to seconds via
+    multiplication by 3600; ``state.time`` and ``state.time_step`` are already
+    in seconds [s]. The predicted values keep the units of the source data
+    (forecast DataFrame columns, sensor measurements, profile columns), e.g.
+    [kW] for power or [W/m^2] for irradiance.
+
+    Subclasses must implement ``predict``; ``initialize`` and ``update`` are
+    hooks called by the simulation loop.
+    """
+
     variable_to_predict: str | None
     name : str
 
     def __init__(self, name: str, variable_to_predict: str, prediction_horizon_h: float):
+        """
+        Parameters
+        ----------
+        name : str
+            Registry name of the predictor [-].
+        variable_to_predict : str or list of str
+            Name(s) of the variable(s) to predict, as found in the source data
+            (forecast DataFrame column, sensor name, profile column) [-].
+        prediction_horizon_h : float
+            Fixed prediction horizon [h], converted internally to seconds via
+            * 3600. Must be positive. No default (required argument).
+
+        Raises
+        ------
+        ValueError
+            If ``prediction_horizon_h`` is not positive.
+        """
         if prediction_horizon_h <= 0:
             raise ValueError(
                 f"Predictor '{name}': 'prediction_horizon_h' must be positive, got {prediction_horizon_h}"
@@ -36,10 +105,27 @@ class Predictor(ABC):
         return self._prediction_horizon_h
 
     def initialize(self, ctx):
+        """
+        Store the simulation time step for later use.
+
+        Parameters
+        ----------
+        ctx : InitContext
+            Initialization context; ``ctx.state.time_step`` is the simulation
+            time step [s], stored as ``self.time_step_simulation`` [s].
+        """
         self.time_step_simulation = float(ctx.state.time_step)
         return None
-    
+
     def update(self):
+        """
+        Hook called once per simulation step. The base implementation does
+        nothing; subclasses override it to e.g. buffer new measurements.
+
+        Returns
+        -------
+        None
+        """
         return None
 
     def get_prediction_size(self) -> int:
@@ -80,17 +166,64 @@ class Predictor(ABC):
         time_step_prediction_h: float | None = None
     ) -> np.array:
         """
-        Return predictions from (now, now+prediction_horizon_h] on a dt grid.
-        The horizon is fixed at creation and cannot be changed afterwards
-        (see the read-only ``prediction_horizon_h`` property).
+        Return predictions for the time interval (now, now + prediction_horizon_h].
 
-        Output: DataFrame indexed by target timestamps, columns = variables.
+        The horizon is fixed at creation and cannot be changed afterwards
+        (see the read-only ``prediction_horizon_h`` property). Predictions are
+        given on the simulation time-step grid unless ``time_step_prediction_h``
+        requests a coarser (integer multiple) grid.
+
+        Parameters
+        ----------
+        state : SimulationState
+            Current simulation state; provides ``time`` [s], ``time_step`` [s]
+            and ``simulation_start_datetime``.
+        time_step_prediction_h : float, optional
+            Prediction output time step [h] (converted internally to seconds via
+            * 3600); must be >= the simulation time step and an integer multiple
+            of it. Defaults to None, i.e. the simulation time step is used.
+
+        Returns
+        -------
+        np.ndarray
+            Predicted values. Subclasses return a numpy array of shape
+            (n_steps,) for a single predicted variable or (n_steps, n_vars) for
+            several variables, with n_steps = round(prediction_horizon_h * 3600
+            / output_time_step_s). Values are in the units of the source data.
+            The base implementation itself returns None.
         """
         return None
 
     def adjust_prediction_to_timestep(self, prediction_raw, time_step_prediction_h):
         """
-        Generic method that allows for the adjustment of the prediction to a specific time step
+        Aggregate a prediction computed on the simulation time grid to a coarser
+        prediction time step.
+
+        The prediction is split into consecutive bins of
+        ``time_step_prediction_h / time_step_simulation`` samples and each bin is
+        replaced by its mean (block averaging).
+
+        Parameters
+        ----------
+        prediction_raw : np.ndarray
+            Raw prediction on the simulation time grid: 1-D array of length
+            n_steps, or 2-D array of shape (n_steps, n_vars).
+        time_step_prediction_h : float or None
+            Target prediction time step [h] (converted to seconds via * 3600).
+            If None, ``prediction_raw`` is returned unchanged, i.e. the
+            simulation time step is used.
+
+        Returns
+        -------
+        np.ndarray
+            The aggregated prediction, with the first dimension reduced to
+            n_steps / samples_per_bin. Same units as ``prediction_raw``.
+
+        Raises
+        ------
+        ValueError
+            If ``time_step_prediction_h`` is not positive, is smaller than the
+            simulation time step, or is not an integer multiple of it.
         """
         if time_step_prediction_h is None:
             time_step_prediction = self.time_step_simulation
@@ -121,42 +254,56 @@ class OfflineForecastPredictor(Predictor):
     A predictor class that uses pre-computed forecast data to make predictions.
 
     This class inherits from the Predictor base class and implements a predictor
-    that uses pre-computed forecast data stored in a DataFrame. The predictor
-    selects the most recent forecast available at the current time and uses it
-    to make predictions for the specified horizon.
+    that uses pre-computed forecast data stored in a DataFrame. At each call,
+    the most recent forecast run issued at or before the current simulation time
+    is selected (see ``_select_issue_time``) and its values are returned on the
+    target grid (now, now + prediction_horizon_h]. If the native forecast
+    resolution differs from the simulation time step, the selected run is
+    resampled onto the target grid with the chosen alignment method (zero-order
+    hold "ffill" or time-linear interpolation "linear").
 
     Parameters
     ----------
     name : str
-        Name of the predictor.
+        Name of the predictor [-].
     forecast_df : pd.DataFrame
-        A DataFrame containing the forecast data. The DataFrame should have a
-        MultiIndex with levels for issue_time and valid_time, and columns for
-        the variables to predict.
-    variable_to_predict : str
-        The name of the variable to predict.
+        DataFrame containing the forecast data, with a 2-level MultiIndex
+        (issue_time, valid_time) — see ``issue_level``/``valid_level`` — and one
+        column per predicted variable. Timestamps are pandas Timestamps; values
+        are in the units of each variable (e.g. [W/m^2] for DHI/DNI irradiance).
+        Use ``build_forecast_df`` to build it from a list of daily frames.
+    variable_to_predict : str or list of str
+        Column name(s) of ``forecast_df`` to predict [-].
+    prediction_horizon_h : float
+        Fixed prediction horizon [h], converted internally to seconds via
+        * 3600. No default (required argument).
     issue_level : str, optional
-        The name of the level in the MultiIndex that contains the issue times.
+        Name of the MultiIndex level that contains the issue times [-].
         Defaults to "issue_time".
     valid_level : str, optional
-        The name of the level in the MultiIndex that contains the valid times.
+        Name of the MultiIndex level that contains the valid times [-].
         Defaults to "valid_time".
     align : AlignMethod, optional
-        The alignment method to use when aligning the forecast data to the target
-        grid. Supported methods are "ffill" (forward fill) and "linear" (linear
-        interpolation). Defaults to "ffill".
+        Alignment method used when the native forecast resolution differs from
+        the simulation time step: "ffill" (forward fill / zero-order hold) or
+        "linear" (time interpolation); any other value raises ValueError.
+        Defaults to "ffill".
 
     Attributes
     ----------
     forecast_df : pd.DataFrame
-        The DataFrame containing the forecast data.
+        The DataFrame containing the forecast data (MultiIndex
+        (issue_time, valid_time), columns = variables).
     issue_level : str
         The name of the level in the MultiIndex that contains the issue times.
     valid_level : str
         The name of the level in the MultiIndex that contains the valid times.
     align : AlignMethod
-        The alignment method to use when aligning the forecast data to the target
+        The alignment method used when aligning the forecast data to the target
         grid.
+    dt_native_s : float
+        Native resolution of the forecast valid times [s], computed as the median
+        difference between consecutive valid times of ``forecast_df``.
     """
     forecast_df: pd.DataFrame          # MultiIndex(issue_time, valid_time), columns=variables
     issue_level: str
@@ -189,7 +336,7 @@ class OfflineForecastPredictor(Predictor):
         Parameters
         ----------
         now : pd.Timestamp
-            The current time.
+            The current time (simulation start datetime + elapsed time).
 
         Returns
         -------
@@ -213,27 +360,41 @@ class OfflineForecastPredictor(Predictor):
         time_step_prediction_h: float | None = None
     ) -> np.array:
         """
-        Return predictions from (now, now+prediction_horizon_h] on a dt grid.
-        The horizon is the one fixed at creation (``prediction_horizon_h``).
+        Return predictions from (now, now + prediction_horizon_h] on a dt grid.
 
-        Parameters:
-        -----------
+        The horizon is the one fixed at creation (``prediction_horizon_h`` [h]).
+        The most recent forecast run issued at or before ``now`` is selected and
+        resampled onto the target grid if its native resolution differs from the
+        simulation time step.
+
+        Parameters
+        ----------
         state : SimulationState
-            The current state of the simulation (instance of the SimulationState class)
-        time_step_prediction_h: float
-            Prediction time step, in hours. Defaults to None (in which case, the simulation time step is used)
+            The current state of the simulation (instance of the SimulationState
+            class); uses ``state.time`` [s], ``state.time_step`` [s] and
+            ``state.simulation_start_datetime`` to build "now" and the target
+            grid.
+        time_step_prediction_h : float, optional
+            Prediction output time step [h]; must be an integer multiple of the
+            simulation time step. Defaults to None, in which case the
+            simulation time step is used.
 
-        Returns:
-        --------
-        np.array
-            An array containing the predictions for the specified variables over the prediction horizon.
-
-        Raises:
+        Returns
         -------
+        np.ndarray
+            Predictions for ``variable_to_predict`` over the horizon, with shape
+            (n_steps,) if a single variable is predicted, else (n_steps, n_vars),
+            where n_steps = round(prediction_horizon_h * 3600 /
+            output_time_step_s). Values are in the units of the corresponding
+            ``forecast_df`` columns (e.g. [W/m^2] for irradiance).
+
+        Raises
+        ------
         KeyError
             If any of the specified variables are missing in the forecast DataFrame.
         ValueError
-            If the forecast run does not cover the requested horizon with the specified time step.
+            If the forecast run does not cover the requested horizon with the
+            specified time step.
         """
         horizon_h = self.prediction_horizon_h
         super().predict(state, time_step_prediction_h)
@@ -265,12 +426,12 @@ class OfflineForecastPredictor(Predictor):
             if var not in out.columns:
                 raise KeyError(f"Missing variables in forecast_df: {var}")
 
-        pred = out.loc[target_index, self.variable_to_predict]
+        pred = out.loc[target_index, self.variable_to_predict]  
         if time_step_prediction_h is None:
-            return pred.values
-        pred = self.adjust_prediction_to_timestep(pred.values, time_step_prediction_h)
+            return pred.values  # By default, pred is a pandas Series
+        pred = self.adjust_prediction_to_timestep(pred.values, time_step_prediction_h)  # Returns a numpy array
 
-        return pred.values
+        return pred
 
 
     
@@ -284,24 +445,28 @@ class OfflineForecastPredictor(Predictor):
         """
         Aligns a time series DataFrame to a target datetime index using specified alignment method.
 
-        Parameters:
-        -----------
+        Parameters
+        ----------
         series_df : pd.DataFrame
-            The input time series DataFrame to be aligned. Must have a monotonic datetime index.
+            The input time series DataFrame to be aligned. Must have a monotonic
+            datetime index; values in the units of the predicted variables.
         target_index : pd.DatetimeIndex
             The target datetime index to which the series will be aligned.
         method : str
             The alignment method to use. Supported methods are:
             - "ffill": Forward fill (zero-order hold) to align the series.
-            - "linear": Linear interpolation to align the series.
+            - "linear": Linear (time-based) interpolation to align the series.
 
-        Returns:
-        --------
+            Any other value (including "raise", although it is part of the
+            ``AlignMethod`` literal) is not implemented here.
+
+        Returns
+        -------
         pd.DataFrame
             The aligned DataFrame with the target datetime index.
 
-        Raises:
-        -------
+        Raises
+        ------
         ValueError
             If the specified alignment method is not recognized.
         """
@@ -324,10 +489,26 @@ class OfflineForecastPredictor(Predictor):
     @staticmethod
     def build_forecast_df(daily_frames: list[pd.DataFrame]) -> pd.DataFrame:
         """
+        Concatenate daily forecast frames into a MultiIndex forecast DataFrame.
+
         Each daily frame must contain:
         - a column 'issue_time' (same for all rows in that frame)
         - a column 'valid_time'
         - variable columns e.g. DHI/DNI
+
+        Parameters
+        ----------
+        daily_frames : list of pd.DataFrame
+            One DataFrame per forecast issue (run), each with 'issue_time' and
+            'valid_time' columns plus one column per variable; the values are
+            in the units of each variable (e.g. [W/m^2] for DHI/DNI).
+
+        Returns
+        -------
+        pd.DataFrame
+            DataFrame indexed by the sorted MultiIndex ("issue_time",
+            "valid_time") with the variable columns. Suitable as ``forecast_df``
+            for ``OfflineForecastPredictor``.
         """
         df = pd.concat(daily_frames, ignore_index=True)
         df["issue_time"] = pd.to_datetime(df["issue_time"])
@@ -337,9 +518,9 @@ class OfflineForecastPredictor(Predictor):
 
 
 class DailyProfilePredictor(Predictor):
-    profile: pd.DataFrame
-    original_frequency: float
     """
+    Generic predictor based on a fixed daily profile, repeated every day.
+
     This class implements a generic predictor that does the
     prediction based on a fixed daily profile. Very simple, but kind of useful
     especially for testing.
@@ -348,9 +529,41 @@ class DailyProfilePredictor(Predictor):
     margin (at `initialize`, or lazily on the first `predict` call), so each
     `predict` call is just an array slice instead of re-concatenating and
     re-indexing the profile at every time step.
+
+    The profile index is expressed in hours within the day [h] (it must start
+    at 0.0 and cover at least up to 23.0 h, at most 24.0 h; it is converted to
+    seconds internally via index * 3600). The simulation time step must divide
+    24 h (86400 s). Profile values are in the units of the predicted variables
+    (e.g. [kW] for a power profile).
     """
+    profile: pd.DataFrame
+    original_frequency: float
 
     def __init__(self, name: str, variable_to_predict: str, profile: pd.DataFrame, prediction_horizon_h: float = 24.0):
+        """
+        Parameters
+        ----------
+        name : str
+            Name of the predictor [-].
+        variable_to_predict : str or list of str
+            Column name(s) of ``profile`` to predict [-].
+        profile : pd.DataFrame
+            Daily profile: index in hours within the day [h] (must start at 0.0
+            and span at least to 23.0 h, at most 24.0 h; converted internally to
+            seconds via * 3600), one column per variable; values in the units of
+            the variable (e.g. [kW] for power).
+        prediction_horizon_h : float, optional
+            Fixed prediction horizon [h]. Defaults to 24.0 (one full day, since
+            the profile repeats daily).
+
+        Raises
+        ------
+        AssertionError
+            If the profile index does not start at 0.0 h or does not cover at
+            least up to 23.0 h (see ``check_raw_profile``).
+        KeyError
+            If ``variable_to_predict`` is not among the profile columns.
+        """
         self.check_raw_profile(profile)
         self.profile = profile.copy()
         self.profile.index = self.profile.index * 3600  # Converting profile indeces to seconds
@@ -369,6 +582,15 @@ class DailyProfilePredictor(Predictor):
         self._cache_values: np.ndarray | None = None  # day tile repeated over the covered horizon: (n_steps, n_vars)
 
     def initialize(self, ctx):
+        """
+        Build the repeated-profile cache over the whole simulation + prediction margin.
+
+        Parameters
+        ----------
+        ctx : InitContext
+            Initialization context; uses ``ctx.state.simulation_start_datetime``,
+            ``ctx.state.time_vector_for_prediction`` [s] and ``ctx.state.time_step`` [s].
+        """
         super().initialize(ctx)
         state = ctx.state
         if state.simulation_start_datetime is not None and state.time_vector_for_prediction is not None and len(state.time_vector_for_prediction) > 0:
@@ -376,6 +598,27 @@ class DailyProfilePredictor(Predictor):
             self._ensure_cache(state.simulation_start_datetime, end, state.time_step)
 
     def _build_day_tile(self, dt_s: float):
+        """
+        Resample the daily profile on one day at the simulation time step.
+
+        Parameters
+        ----------
+        dt_s : float
+            Simulation time step [s]; must divide 24 h (86400 s).
+
+        Returns
+        -------
+        tile : np.ndarray
+            Profile values on the day grid, shape (n_steps_per_day, n_vars),
+            in the units of the profile columns.
+        n_day : int
+            Number of simulation steps per day (86400 / dt_s).
+
+        Raises
+        ------
+        ValueError
+            If ``dt_s`` does not divide 86400 s.
+        """
         dt_s = float(dt_s)
         if abs(86400.0 % dt_s) > 1e-6:
             raise ValueError(f"Simulation time step ({dt_s} s) must divide 24 h (86400 s) for DailyProfilePredictor.")
@@ -385,6 +628,21 @@ class DailyProfilePredictor(Predictor):
         return tile, n_day
 
     def _ensure_cache(self, now: pd.Timestamp, end: pd.Timestamp, dt_s: float):
+        """
+        Extend the cached repeated profile so that it covers [now, end] at dt_s.
+
+        The cache is anchored at the midnight of ``now`` (the profile repeats
+        daily, so any midnight works) and rebuilt if the time step changes.
+
+        Parameters
+        ----------
+        now : pd.Timestamp
+            Current time; the cache start is anchored at its midnight.
+        end : pd.Timestamp
+            Last time that must be covered by the cache.
+        dt_s : float
+            Simulation time step [s].
+        """
         dt_s = float(dt_s)
         if self._cache_values is None or self._cache_dt != dt_s:
             self._cache_start = now.normalize()  # the profile repeats daily, so any midnight works as anchor
@@ -398,19 +656,34 @@ class DailyProfilePredictor(Predictor):
 
     def predict(self, state, time_step_prediction_h: float | None = None):
         """
-        Return predictions from (now, now+prediction_horizon_h] on a dt grid.
+        Return predictions from (now, now + prediction_horizon_h] on a dt grid.
 
-        Parameters:
-        -----------
+        The predictions are slices of the daily profile repeated over the
+        covered horizon (see the class docstring).
+
+        Parameters
+        ----------
         state : SimulationState
-            The current state of the simulation.
-        time_step_prediction_h : float | None
-            Prediction time step, in hours. If None, the simulation time step is used.
+            The current state of the simulation; uses
+            ``state.simulation_start_datetime``, ``state.time`` [s] and
+            ``state.time_step`` [s].
+        time_step_prediction_h : float | None, optional
+            Prediction output time step [h]; must be an integer multiple of the
+            simulation time step. If None, the simulation time step is used.
 
-        Returns:
-        --------
-        np.array
-            A Numpy array containing the predictions for the specified variable over the prediction horizon.
+        Returns
+        -------
+        np.ndarray
+            Predictions for the requested variable(s) over the horizon, shape
+            (n_steps,) for a single variable or (n_steps, n_vars) for several,
+            with n_steps = int(prediction_horizon_h * 3600 / state.time_step)
+            (or fewer steps on the coarser grid if ``time_step_prediction_h`` is
+            given). Values are in the units of the profile column.
+
+        Raises
+        ------
+        ValueError
+            If ``state.simulation_start_datetime`` is not set.
         """
         super().predict(state, time_step_prediction_h)
         # Determine the current time
@@ -433,20 +706,92 @@ class DailyProfilePredictor(Predictor):
         return self.adjust_prediction_to_timestep(out, time_step_prediction_h)
 
     def check_raw_profile(self, profile):
+        """
+        Assert that the raw profile is expressed in hours within the day and
+        covers (almost) a full day: index min == 0.0 h and 23.0 h <= index max <=
+        24.0 h.
+
+        Parameters
+        ----------
+        profile : pd.DataFrame
+            The raw daily profile, before conversion of the index to seconds.
+        """
         assert profile.index.min() == 0.0
         assert profile.index.max() <= 24.0
         assert profile.index.max() >= 23.0
 
 
 class PerfectTimeSeriesPredictor(Predictor):
+    """
+    "Perfect" predictor: returns the actual future values of a time series.
+
+    The source data are either the time series recorded by a component during
+    the simulation (``data_source="component data"``, read from
+    ``ctx.environment.components[read_component].ts.data`` at ``initialize``)
+    or external data provided at creation (``data_source="external data"``,
+    wrapped in a ``TimeSeriesData`` and resampled onto the simulation grid via
+    ``resample_data``). Since the data are the ground truth, the predictions
+    are exact up to the resampling.
+
+    The internal data array is indexed by simulation time step; energy-type
+    variables are converted by ``TimeSeriesData.resample`` to the equivalent
+    average power over the time step [kW] (energy [kWh] divided by the time
+    step in hours), consistently with the package convention of power in [kW].
+
+    Attributes
+    ----------
+    data_source : str
+        Either "component data" or "external data".
+    """
     data_source: str
     def __init__(self, name: str, data_source: str, prediction_horizon_h: float, ts_data: TimeSeriesData | None = None, read_component: str | None = None, variable_to_predict: str = None):
+        """
+        Parameters
+        ----------
+        name : str
+            Name of the predictor [-].
+        data_source : str
+            Source of the future data: "component data" (requires
+            ``read_component``) or "external data" (requires ``ts_data``).
+            Any other value raises KeyError at ``initialize``.
+        prediction_horizon_h : float
+            Fixed prediction horizon [h], converted internally to seconds via
+            * 3600. No default (required argument).
+        ts_data : TimeSeriesData, optional
+            External time series (raw data + ``time_alignment``, ``var_type``,
+            ``var_unit``); used when ``data_source="external data"``. Resample
+            it onto the simulation grid with ``resample_data`` before
+            ``initialize``. Defaults to None.
+        read_component : str, optional
+            Name of the component in ``ctx.environment.components`` whose
+            ``ts.data`` array is predicted; used when ``data_source="component
+            data"``. Defaults to None.
+        variable_to_predict : str, optional
+            Name of the variable to predict [-]. Defaults to None; the
+            prediction then slices the whole data array (all columns if the
+            data array is 2-D).
+        """
         super().__init__(name = name, variable_to_predict=variable_to_predict, prediction_horizon_h=prediction_horizon_h)
         self.data_source = data_source
         self.ts_data = ts_data
         self.read_component = read_component
 
     def initialize(self, ctx):
+        """
+        Resolve the data source and store the data array in ``self.data``.
+
+        Parameters
+        ----------
+        ctx : InitContext
+            Initialization context; for "component data",
+            ``ctx.environment.components[self.read_component].ts.data`` is used,
+            for "external data" ``self.ts_data.data``.
+
+        Raises
+        ------
+        KeyError
+            If ``data_source`` is neither "component data" nor "external data".
+        """
         match self.data_source:
             case 'component data':
                 self.data = ctx.environment.components[self.read_component].ts.data
@@ -457,6 +802,10 @@ class PerfectTimeSeriesPredictor(Predictor):
         super().initialize(ctx)
 
     def _get_n_variables(self) -> int:
+        """
+        Number of variables in the prediction output: all columns if the data
+        array is 2-D, else len(safe_to_list(variable_to_predict)).
+        """
         # predict() slices the underlying data array, so a 2-D data array
         # contributes all of its columns to the prediction output
         data = getattr(self, 'data', None)
@@ -469,8 +818,27 @@ class PerfectTimeSeriesPredictor(Predictor):
         state: SimulationState,
         time_step_prediction_h: float | None = None,
     ) -> np.ndarray:
+        """
+        Return the source data over (now, now + prediction_horizon_h], averaged
+        over the requested prediction time step.
+
+        Parameters
+        ----------
+        state : SimulationState
+            Current simulation state; uses ``state.time_id``, ``state.time`` [s],
+            ``state.time_step`` [s] and ``state.time_vector_for_prediction`` [s].
+        time_step_prediction_h : float, optional
+            Prediction output time step [h]; must be an integer multiple of the
+            simulation time step. Defaults to None (simulation time step).
+
+        Returns
+        -------
+        np.ndarray
+            Future values from the source data, shape (n_steps,) for 1-D data or
+            (n_steps, n_vars) for 2-D data, in the units of the source data
+            (e.g. [kW] for energy data after resampling).
+        """
         super().predict(state, time_step_prediction_h)
-        """Return source data averaged over the requested prediction time step."""
         horizon_h = self.prediction_horizon_h
         prediction_at_simulation_time_step = self.data[state.time_id: np.where(state.time_vector_for_prediction == state.time + horizon_h*3600)[0][0]]
         prediction = self.adjust_prediction_to_timestep(prediction_at_simulation_time_step, time_step_prediction_h)
@@ -485,6 +853,28 @@ class PerfectTimeSeriesPredictor(Predictor):
         variable_to_predict: str = None,
         **kwargs
     ):
+        """
+        Build a predictor that reads the time series recorded by a simulated component.
+
+        Parameters
+        ----------
+        name : str
+            Name of the predictor [-].
+        read_component : str
+            Name of the component in the environment whose ``ts.data`` array is
+            predicted [-].
+        prediction_horizon_h : float
+            Fixed prediction horizon [h]. No default (required argument).
+        variable_to_predict : str, optional
+            Name of the variable to predict [-]. Defaults to None.
+        **kwargs
+            Forwarded to ``PerfectTimeSeriesPredictor.__init__``.
+
+        Returns
+        -------
+        PerfectTimeSeriesPredictor
+            A predictor with ``data_source="component data"``.
+        """
         return cls(name = name,
                    data_source = 'component data',
                    prediction_horizon_h = prediction_horizon_h,
@@ -505,6 +895,51 @@ class PerfectTimeSeriesPredictor(Predictor):
         column_name: str | None = None,
         **kwargs
     ):
+        """
+        Build a predictor from an external time series (e.g. measured data).
+
+        Parameters
+        ----------
+        name : str
+            Name of the predictor [-].
+        variable_to_predict : str
+            Name of the variable to predict [-].
+        prediction_horizon_h : float
+            Fixed prediction horizon [h]. Note: as written, this argument is
+            accepted here but NOT forwarded to the constructor (which declares
+            it as required), so a direct call raises TypeError for the missing
+            argument — flagged as a likely bug.
+        time_alignment : TimeAlignment
+            How the raw data are aligned to the simulation start: "datetime"
+            (full timestamp match), "yearly" (month/day/time, year ignored) or
+            "daily" (time of day only) [-].
+        df : pd.DataFrame or pd.Series
+            Raw time series with a DatetimeIndex; values in ``var_unit``.
+        var_type : VariableType, optional
+            One of 'energy', 'power', 'volume', 'mass', 'temperature', ...
+            Defaults to "energy".
+        var_unit : VariableUnit, optional
+            Unit of the raw values, e.g. 'kWh', 'Wh', 'kW', 'W', 'C', 'K'.
+            Defaults to 'kWh'. When resampled, energy values are converted to
+            the equivalent average power [kW] over the simulation time step.
+        column_name : str, optional
+            Column to extract when ``df`` is a DataFrame. Defaults to None
+            (``df[column_name]`` must then select a single column; a Series is
+            used as-is).
+        **kwargs
+            Forwarded to ``PerfectTimeSeriesPredictor.__init__``.
+
+        Returns
+        -------
+        PerfectTimeSeriesPredictor
+            A predictor with ``data_source="external data"`` whose ``ts_data``
+            wraps ``df``.
+
+        Raises
+        ------
+        TypeError
+            If ``df`` is neither a pandas Series nor a DataFrame.
+        """
         if isinstance(df, pd.DataFrame):
             raw = df[column_name]
         elif isinstance(df, pd.Series):
@@ -524,6 +959,21 @@ class PerfectTimeSeriesPredictor(Predictor):
                    **kwargs)
 
     def resample_data(self, time_step_h: float, simulation_end_h: float, simulation_start_datetime: datetime):
+        """
+        Resample the external time series onto the simulation time grid.
+
+        Must be called (for ``data_source="external data"``) before
+        ``initialize`` so that ``self.ts_data.data`` is available.
+
+        Parameters
+        ----------
+        time_step_h : float
+            Simulation time step [h] (converted to seconds internally).
+        simulation_end_h : float
+            Simulation end [h]; the raw data are repeated if they are shorter.
+        simulation_start_datetime : datetime
+            Simulation start datetime, used for the time alignment of the raw data.
+        """
         if self.ts_data is not None:
             self.ts_data.resample(
                 time_step_h=time_step_h, 
@@ -534,40 +984,64 @@ class PerfectTimeSeriesPredictor(Predictor):
 
 class MLBasedPredictor(Predictor):
     """
-    A predictor class that uses an Artificial Neural Network (ANN) to make predictions.
+    A predictor class that uses a machine-learning regressor to make predictions.
 
-    This class inherits from the Predictor base class and implements an ANN-based
-    prediction model. The predictor uses historical sensor data to train the ANN
-    and make predictions about future values, using past data plus the hour of the day 
-    as exogenous variable.
+    This class inherits from the Predictor base class and implements a
+    model-based predictor. The model is trained online on the history of a
+    sensor: sliding windows of the past ``window_size_h`` measurements, plus the
+    hour of the day of the target steps (sin/cos encoded) as exogenous features,
+    are used to predict the sensor value over the next ``prediction_horizon_h``.
+    Retraining happens every ``retrain_interval_h`` once at least
+    ``min_sample_size_h`` of history is buffered. Available models
+    (``model_type``): "ann" (MLPRegressor, with standard scaling of inputs and
+    targets), "tree" (HistGradientBoostingRegressor wrapped in
+    MultiOutputRegressor) — the type hint lists only these two, but the code
+    also accepts "rf" (RandomForestRegressor) and "et" (ExtraTreesRegressor).
+
+    Until the model is trained, ``predict`` falls back to repeating the last
+    measurement; predictions are always clipped to be non-negative.
 
     Parameters
     ----------
     prediction_horizon_h : float
-        The amount of time into the future to predict, in [h].
+        Fixed prediction horizon [h], converted to a number of simulation steps
+        at ``initialize`` via int(prediction_horizon_h * 3600 // dt). No
+        default (required argument).
     sensor_name : str
-        The name of the sensor whose values are being predicted.
+        Name of the sensor in ``ctx.environment.sensors`` whose measurements are
+        predicted; also used as ``variable_to_predict`` [-].
+    name : str, optional
+        Name of the predictor [-]. Defaults to ``sensor_name``.
+    model_type : str, optional
+        Regressor to use: "ann" or "tree" (per the type hint); "rf" and "et"
+        are also accepted by the code. Defaults to "tree".
     window_size_h : float, optional
-        The length of past time  to use as input features. Defaults to 144. [h]
+        Length of the past window used as input features [h]. Defaults to 24.
+    buffer_size_h : float, optional
+        Maximum length of history [h] used to build the training set
+        (converted to steps at ``initialize``). Defaults to 144.
     retrain_interval_h : float, optional
-        The interval of time that passes between model retraining. Defaults to 24. [h]
+        Interval between retraining events [h]. Defaults to 50.
     min_sample_size_h : float, optional
-        The minimum length of time required to train the model. Defaults to 24. [h]
-    **ann_kwargs
-        Additional keyword arguments to pass to the MLPRegressor.
+        Minimum amount of buffered history [h] required before training; must
+        satisfy ``min_sample_size_h >= window_size_h + prediction_horizon_h``.
+        Defaults to 200.
+    **model_kwargs
+        Additional keyword arguments forwarded to the underlying scikit-learn
+        regressor (e.g. ``hidden_layer_sizes``, ``max_iter`` for "ann").
 
     Attributes
     ----------
     buffer : deque
-        A buffer to store recent sensor values.
+        Recent sensor measurements (maxlen 5000), in the units of the sensor.
     time_buffer : deque
-        A buffer to store timestamps corresponding to sensor values.
+        Timestamps [s] of the buffered measurements (maxlen 5000).
     step_counter : int
-        A counter to keep track of the number of steps.
-    model : MLPRegressor
-        The ANN model used for prediction.
+        Number of ``update`` calls since initialization.
+    model : sklearn regressor
+        The underlying model (MLPRegressor or a MultiOutputRegressor).
     is_trained : bool
-        A flag indicating whether the model has been trained.
+        Whether the model has been trained at least once.
     """
     def __init__(
         self,
@@ -582,24 +1056,15 @@ class MLBasedPredictor(Predictor):
         **model_kwargs
     ):
         """
-        Initialize the ANNBasedPredictor.
+        Initialize the ML-based predictor.
 
-        Parameters
-        ----------
-        prediction_horizon_h : float
-            The number of hours into the future to predict.
-        sensor_name : str
-            The name of the sensor whose values are being predicted.
-        name : str, optional
-            The name of this predictor. Defaults to sensor_name if not provided.
-        window_size_h : float, optional
-            The length of past time steps to use as input features. Defaults to 24.
-        retrain_interval_h : float, optional
-            The interval of time between model retraining. Defaults to 50.
-        min_sample_size_h : float, optional
-            The minimum length of time required to train the model. Defaults to 200.
-        **ann_kwargs
-            Additional keyword arguments to pass to the MLPRegressor.
+        See the class docstring for the full parameter documentation.
+
+        Raises
+        ------
+        ValueError
+            If ``model_type`` is unknown, or if
+            ``min_sample_size_h < window_size_h + prediction_horizon_h``.
         """
 
         if name is None:
@@ -659,6 +1124,18 @@ class MLBasedPredictor(Predictor):
     # ------------------------------------------------------------------
 
     def initialize(self, ctx):
+        """
+        Convert the hour-based settings to simulation steps and fetch the sensor.
+
+        Parameters
+        ----------
+        ctx : InitContext
+            Initialization context; ``ctx.state.time_step`` is the simulation
+            time step [s] (dt) used for the conversions
+            (int(setting_h * 3600 // dt)), and
+            ``ctx.environment.sensors[self.sensor_name]`` is the sensor whose
+            measurements are predicted.
+        """
         self.step_counter = 0
 
         dt = ctx.state.time_step
@@ -678,6 +1155,18 @@ class MLBasedPredictor(Predictor):
     # ------------------------------------------------------------------
 
     def update(self, time_s):
+        """
+        Append the current sensor measurement to the buffers and retrain if due.
+
+        Retraining happens when at least ``min_sample_size`` samples are buffered
+        and ``step_counter`` is a multiple of ``retrain_interval`` (both in
+        simulation steps).
+
+        Parameters
+        ----------
+        time_s : float
+            Current simulation time [s].
+        """
         self.buffer.append(self.sensor.get_measurement())
         self.time_buffer.append(time_s)
 
@@ -692,6 +1181,21 @@ class MLBasedPredictor(Predictor):
     # ------------------------------------------------------------------
 
     def _prepare_data(self):
+        """
+        Build the training set (X, Y) from the buffered history.
+
+        Each sample uses the last ``window_size`` measurements plus the sin/cos
+        encoding of the hour of each future target step as features, and the
+        ``prediction_horizon`` future measurements as targets.
+
+        Returns
+        -------
+        X : np.ndarray
+            Feature matrix, shape (n_samples, window_size + 2 * prediction_horizon).
+        Y : np.ndarray
+            Target matrix, shape (n_samples, prediction_horizon), in the units
+            of the sensor.
+        """
         values = np.array(self.buffer)[-self.buffer_size:]
         times = list(self.time_buffer)[-self.buffer_size:]
 
@@ -724,6 +1228,12 @@ class MLBasedPredictor(Predictor):
     # ------------------------------------------------------------------
 
     def _train(self):
+        """
+        Fit the model on the buffered data (shuffled) and set ``is_trained``.
+
+        For ``model_type="ann"``, inputs and targets are standard-scaled before
+        fitting; for the tree-based models the raw values are used.
+        """
         X, Y = self._prepare_data()
 
         if len(X) == 0:
@@ -750,7 +1260,27 @@ class MLBasedPredictor(Predictor):
     # ------------------------------------------------------------------
 
     def predict(self, state: SimulationState, time_step_prediction_h: float | None = None):
+        """
+        Return the ML prediction over (now, now + prediction_horizon_h].
 
+        Parameters
+        ----------
+        state : SimulationState
+            Current simulation state; uses ``state.time`` [s] and
+            ``state.time_step`` [s].
+        time_step_prediction_h : float, optional
+            Prediction output time step [h]; must be an integer multiple of the
+            simulation time step. Defaults to None (simulation time step).
+
+        Returns
+        -------
+        np.ndarray
+            Predicted sensor values, shape (n_steps,) (fewer steps on a coarser
+            grid if ``time_step_prediction_h`` is given), clipped to be
+            non-negative, in the units of the sensor measurement. If the model
+            is not trained yet, the last measurement (0 if the buffer is empty)
+            is repeated over the whole horizon.
+        """
         super().predict(state, time_step_prediction_h)
 
         self.update(state.time)
@@ -794,6 +1324,14 @@ class MLBasedPredictor(Predictor):
     # ------------------------------------------------------------------
 
     def _encode_hour(self, time):
+        """
+        Return the (sin, cos) encoding of the hour of the day [-].
+
+        Parameters
+        ----------
+        time : float
+            Time in seconds [s]; the hour is computed as (time / 3600) % 24.
+        """
         hour = (time / 3600) % 24
         return (
             np.sin(2 * np.pi * hour / 24),
@@ -806,17 +1344,26 @@ class AutocorrPredictor(Predictor):
     """
     Autocorrelation-based predictor.
 
-    This predictor forecasts future values based on the autocorrelation
-    of past values at user-specified lags.
+    This predictor forecasts future values based on the autocorrelation of past
+    values at user-specified lags: each horizon step h is predicted as the mean
+    of the buffered values at positions (h - lag) for all configured lags.
+    Until enough history is available, the last measurement is repeated;
+    predictions are clipped to be non-negative.
 
     Parameters
     ----------
     sensor_name : str
-        Name of the sensor whose values are being predicted.
+        Name of the sensor in ``ctx.environment.sensors`` whose values are
+        predicted; also used as ``variable_to_predict`` [-].
     prediction_horizon_h : float
-        Number of hours to predict into the future.
+        Fixed prediction horizon [h], converted to a number of simulation steps
+        at ``initialize`` via int(prediction_horizon_h * 3600 // dt). No
+        default (required argument).
     lags_h : list of float
-        List of lags to use in hours. Example: [1, 24, 168] for 1h, 24h, 1 week.
+        Lags [h] of past values used for the forecast. Example: [1, 24, 168] for
+        1 h, 24 h, 1 week; converted to steps at ``initialize``.
+    name : str, optional
+        Name of the predictor [-]. Defaults to ``sensor_name``.
     """
     def __init__(
         self,
@@ -841,6 +1388,16 @@ class AutocorrPredictor(Predictor):
 
     # ---------------- Initialization ----------------
     def initialize(self, ctx):
+        """
+        Fetch the sensor and convert the horizon and the lags from hours to steps.
+
+        Parameters
+        ----------
+        ctx : InitContext
+            Initialization context; ``ctx.state.time_step`` is the simulation
+            time step [s] (dt) and ``ctx.environment.sensors[sensor_name]`` the
+            sensor whose measurements are predicted.
+        """
         dt = ctx.state.time_step  # seconds per simulation step
         self.sensor = ctx.environment.sensors[self.sensor_name]
         self.prediction_horizon = int(self.prediction_horizon_h * 3600 // dt)
@@ -850,26 +1407,38 @@ class AutocorrPredictor(Predictor):
 
     # ---------------- Update ----------------
     def update(self, time_s):
-        """Append new measurement."""
+        """
+        Append the new measurement and its timestamp to the buffers.
+
+        Parameters
+        ----------
+        time_s : float
+            Current simulation time [s].
+        """
         self.buffer.append(self.sensor.get_measurement())
         self.time_buffer.append(time_s)
 
     # ---------------- Predict ----------------
     def predict(self, state, time_step_prediction_h: float | None = None):
         """
-        Predict future values using weighted average based on autocorrelation.
+        Predict future values as the mean of the past values at the given lags.
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (provides current time).
+            Current simulation state; provides the current time ``state.time``
+            [s] and the time step ``state.time_step`` [s].
         time_step_prediction_h : float | None, optional
-           Time step for prediction in hours. If None, uses the time step from the simulation state.
+            Prediction output time step [h]; must be an integer multiple of the
+            simulation time step. If None, the simulation time step is used.
 
         Returns
         -------
         np.ndarray
-            Predicted values for each step in the horizon.
+            Predicted values for each step in the horizon, shape (n_steps,),
+            clipped to be non-negative, in the units of the sensor measurement.
+            If not enough history is buffered, the last measurement (0 if the
+            buffer is empty) is repeated over the whole horizon.
         """
         super().predict(state, time_step_prediction_h)
 
@@ -905,15 +1474,32 @@ class AutocorrPredictor(Predictor):
 class ProfileARPredictor(Predictor):
     """
     Predictor based on:
-    - Average weekly profile
-    - Autoregressive residual correction
+    - an average weekly profile (mean value per (day-of-week, step-in-day))
+    - an autoregressive (AR) correction on the residuals at user-specified lags,
+      fitted by least squares.
+
+    The model is (re)trained whenever the buffer reaches ``buffer_size_h`` of
+    history. Until trained, ``predict`` falls back to repeating the last
+    measurement; predictions are clipped to be non-negative.
 
     Parameters
     ----------
     prediction_horizon_h : float
+        Fixed prediction horizon [h], converted to a number of simulation steps
+        at ``initialize`` via int(prediction_horizon_h * 3600 // dt). No
+        default (required argument).
     sensor_name : str
-    residual_lags_h : list of float
-        Lags (in hours) for residual AR model (e.g. [1, 24])
+        Name of the sensor in ``ctx.environment.sensors`` whose values are
+        predicted; also used as ``variable_to_predict`` [-].
+    residual_lags_h : list of float, optional
+        Lags [h] for the residual AR model (e.g. [1, 24] for 1 h and 1 day);
+        converted to steps at ``initialize``. Defaults to [1, 24].
+    name : str, optional
+        Name of the predictor [-]. Defaults to ``sensor_name``.
+    buffer_size_h : float, optional
+        Length of history [h] used to build the weekly profile and fit the AR
+        model (converted to steps at ``initialize``). Defaults to 336
+        (24 * 14, i.e. 2 weeks).
     """
 
     def __init__(
@@ -950,6 +1536,17 @@ class ProfileARPredictor(Predictor):
     # ------------------------------------------------------------------
 
     def initialize(self, ctx):
+        """
+        Fetch the sensor and convert horizon, buffer size and residual lags from
+        hours to simulation steps.
+
+        Parameters
+        ----------
+        ctx : InitContext
+            Initialization context; ``ctx.state.time_step`` is the simulation
+            time step [s] (dt) and ``ctx.environment.sensors[sensor_name]`` the
+            sensor whose measurements are predicted.
+        """
         dt = ctx.state.time_step
 
         self.sensor = ctx.environment.sensors[self.sensor_name]
@@ -966,6 +1563,14 @@ class ProfileARPredictor(Predictor):
     # ------------------------------------------------------------------
 
     def update(self, time_s):
+        """
+        Append the new measurement and retrain once the buffer is full.
+
+        Parameters
+        ----------
+        time_s : float
+            Current simulation time [s].
+        """
         self.buffer.append(self.sensor.get_measurement())
         self.time_buffer.append(time_s)
 
@@ -975,6 +1580,14 @@ class ProfileARPredictor(Predictor):
     # ------------------------------------------------------------------
 
     def _train(self):
+        """
+        Build the weekly profile and fit the AR residual model by least squares.
+
+        The profile maps (day_of_week, step_in_day) to the mean buffered value;
+        the residuals (value - profile) are then regressed on their own values at
+        ``residual_lags``. Sets ``is_trained`` when at least one AR sample
+        exists.
+        """
         values = np.array(self.buffer)[-self.buffer_size:]
         times = np.array(self.time_buffer)[-self.buffer_size:]
 
@@ -1028,7 +1641,27 @@ class ProfileARPredictor(Predictor):
     # ------------------------------------------------------------------
 
     def predict(self, state, time_step_prediction_h: float | None = None):
+        """
+        Return the weekly-profile + AR-residual prediction over
+        (now, now + prediction_horizon_h].
 
+        Parameters
+        ----------
+        state : SimulationState
+            Current simulation state; uses ``state.time`` [s] and
+            ``state.time_step`` [s].
+        time_step_prediction_h : float, optional
+            Prediction output time step [h]; must be an integer multiple of the
+            simulation time step. Defaults to None (simulation time step).
+
+        Returns
+        -------
+        np.ndarray
+            Predicted values, shape (n_steps,), clipped to be non-negative, in
+            the units of the sensor measurement. If the model is not trained
+            yet, the last measurement (0 if the buffer is empty) is repeated
+            over the whole horizon.
+        """
         super().predict(state)
 
         self.update(state.time)

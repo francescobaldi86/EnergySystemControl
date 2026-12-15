@@ -1,3 +1,19 @@
+"""
+Model-predictive control (MPC) controllers for EnergySystemControl.
+
+This module provides a generic receding-horizon linear MPC base controller, a
+ready-to-use MILP controller for hybrid domestic hot water (DHW) systems with
+PV, battery and grid, and the container that holds the cvxpy problem.
+
+Main classes:
+    - MPCController: generic linear-MILP MPC base controller.
+    - MPCController_HybridDHW: MILP controller for a hybrid DHW system (heat
+      pump or resistance heater, hot-water storage, PV panels, inverter,
+      battery, electricity grid).
+    - MPCProblem: dataclass bundling the cvxpy variables, parameters,
+      constraints and the cp.Problem of an MPC problem.
+"""
+
 from __future__ import annotations
 from dataclasses import dataclass
 from abc import abstractmethod
@@ -16,11 +32,27 @@ from energy_system_control.constants import WATER
 from energy_system_control.helpers import calculate_solar_angles, calculate_effective_irradiance
 
 
+# Names of the cvxpy solvers accepted for the MILP solve: "OSQP" or "HIGHS"
 SolverName = Literal["OSQP", "HIGHS"]
 
 class MPCController(Controller):
     """
-    Generic linear MPC base controller.
+    Generic linear MPC base controller (receding horizon).
+
+    At each simulation step the controller updates the cvxpy problem parameters
+    from the current state and the predictions, solves the (MI)LP over the
+    prediction horizon with the chosen solver, applies the first action to the
+    controlled components, and shifts the horizon forward. In this implementation
+    the concrete hook to override is `_compute_action(state)` (abstract in
+    Controller), together with `update_problem_parameters(state)` to refresh the
+    cvxpy parameter values.
+
+    Units: internal states use SI units, with power in [kW] (see
+    docs/AI_DEVELOPMENT_GUIDELINES.md §4.1); temperatures are in [K]. The
+    exact units of the decision variables are defined by the subclass problem
+    (see MPCController_HybridDHW for the DHW formulation). Sign convention: a
+    flow is positive when it enters the component/system, negative when it
+    leaves it.
 
     Subclasses must implement:
       - get_model(...)
@@ -58,6 +90,53 @@ class MPCController(Controller):
         lp_solver: str | None = None,
         fix_binaries: bool = False,
     ):
+        """
+        Parameters
+        ----------
+        name : str
+            Name of the controller.
+        controlled_components : List[str]
+            Names of the controlled components; the action returned by
+            `get_action` is a dict keyed by these names.
+        sensors : Dict[str, str]
+            Maps an observation variable name to the name of the sensor that
+            provides it, e.g. {"temperature_storage": "tank_sensor"}.
+        predictors : Dict[str, str]
+            Maps a prediction variable name to the name of the predictor that
+            provides it, e.g. {"pv_power": "pv_predictor"}.
+        horizon : float
+            Prediction/optimization horizon [h]. The number of optimization
+            steps is int(horizon // optimization_time_step_h), where the time
+            step is defined by the subclass problem. Must be > 0 (a ValueError
+            is raised otherwise).
+        solver : SolverName, optional
+            cvxpy solver used to solve the MILP: "OSQP" or "HIGHS".
+            Defaults to "HIGHS".
+        minimum_time_off_h : dict, optional
+            Maps component name to the minimum time that component must remain
+            OFF before it can be switched ON again [h]; converted internally to
+            seconds (multiplied by 3600) by the base Controller. Defaults to
+            {} (no constraint).
+        minimum_time_on_h : dict, optional
+            Maps component name to the minimum time that component must remain
+            ON before it can be switched OFF again [h]; converted internally to
+            seconds (multiplied by 3600). Defaults to {} (no constraint).
+        warm_start : bool, optional
+            If True, after each solve the solution is stored and shifted by one
+            (or k) step to warm-start the next solve. Defaults to True.
+        solve_every_k_steps : int, optional
+            Solve the problem only every k simulation steps and hold the
+            planned actions in between; must be >= 1. Defaults to 1 (solve at
+            every step).
+        lp_solver : str | None, optional
+            Name of an LP solver (e.g. "OSQP") used for the LP twin of the
+            problem when `fix_binaries` is True; None disables the LP twin.
+            Defaults to None.
+        fix_binaries : bool, optional
+            If True and an `lp_solver` is set and a previous solution exists,
+            the binary variables are pinned to the shifted previous solution
+            and the LP twin is solved instead of the MILP. Defaults to False.
+        """
         super().__init__(
             name = name, 
             controlled_components = controlled_components, 
@@ -85,14 +164,44 @@ class MPCController(Controller):
         self.last_solve_mode: str | None = None
 
     def initialize(self, ctx: InitContext):
+        """Initialize the controller (controlled components, sensors, predictors).
+        Subclasses extend this to build the optimization problem."""
         super().initialize(ctx)
 
     def update_problem_parameters(self, state: SimulationState):
         """Hook: refresh the cp.Parameter values from the current state/predictions.
-        Subclasses override this; the base implementation does nothing."""
+        Subclasses override this; the base implementation does nothing.
+
+        Parameters
+        ----------
+        state : SimulationState
+            Current simulation state (time and time_step in [s], time_id as
+            integer step index).
+        """
         return None
 
     def get_action(self, state, **kwargs):
+        """
+        Return the action for the current simulation step.
+
+        When `solve_every_k_steps` > 1, the planned actions of the last solve
+        are held and served step by step from `_action_plan` (after
+        `check_dynamic_limitations`); otherwise the problem is re-solved via
+        `_compute_action` and the full-horizon action plan of the new solve is
+        stored in `_action_plan`.
+
+        Parameters
+        ----------
+        state : SimulationState
+            Current simulation state (time and time_step in [s], time_id as
+            integer step index).
+
+        Returns
+        -------
+        dict
+            Action dictionary mapping each controlled component name to its
+            action value (e.g. a 0/1 on/off status).
+        """
         # When solving every k steps, hold the planned actions of the last solve in between
         if (self._action_plan is not None and self._plan_time_id is not None
                 and 0 < state.time_id - self._plan_time_id < self.solve_every_k_steps):
@@ -126,6 +235,8 @@ class MPCController(Controller):
 
     @staticmethod
     def _as_var_value(var, shifted):
+        """Coerce a shifted previous-solution value to the dtype cvxpy expects when
+        assigning a variable value (boolean variables need boolean values)."""
         # cvxpy requires boolean variables to be assigned boolean values
         if getattr(var, 'attributes', {}).get('boolean'):
             return np.round(np.asarray(shifted, dtype=float)).astype(bool)
@@ -142,6 +253,8 @@ class MPCController(Controller):
             var.value = self._as_var_value(var, self._shift_value(prev, shift))
 
     def _store_solution(self, problem=None):
+        """Store a copy of the current values of all variables of `problem`
+        (default: the MILP) into `_previous_solution`, for the next warm start."""
         problem = problem if problem is not None else self.problem
         self._previous_solution = {name: np.array(var.value, copy=True)
                                    for name, var in problem.variables.items()
@@ -174,6 +287,32 @@ class MPCController_HybridDHW(MPCController):
     - Grid (compulsory)
     - Battery (optional)
     - Thermal solar panels (optional)
+
+    The controller solves, at each optimization step, a MILP over
+    TIME_HORIZON = int(horizon // time_step_h) steps. Decision variables (all
+    vectors of length TIME_HORIZON):
+      - temperature_hot_water_storage [K]
+      - energy_battery [kWh] (battery energy; the capacity is taken as
+        max_capacity [kJ] / 3600, and power [kW] integrated over a step [h])
+      - power_from_grid, power_to_grid, power_to_battery, power_from_battery,
+        power_heat_pump, power_resistance [kW]
+      - status_heat_pump, status_resistance [-] (boolean, 0/1 on/off)
+      - slack_temperature [K] (comfort violation, penalized in the objective)
+
+    Sign convention: power variables are positive when the power flows into
+    the system bus; `power_from_grid` > 0 means buying electricity from the
+    grid, `power_to_grid` > 0 means selling to it.
+
+    Objective (minimized, evaluated per optimization step, i.e. not scaled by
+    time_step_h): ENERGY_COST [EUR/kWh] * sum(power_from_grid)
+    - ENERGY_VALUE [EUR/kWh] * sum(power_to_grid)
+    + COST_OF_TEMPERATURE_VIOLATION * sum(slack_temperature).
+
+    Main constraints: electrical power balance at the bus, thermal-storage
+    temperature dynamics (with convective losses) and battery energy dynamics,
+    storage-temperature limits (hard upper bound temperature_max, comfort
+    lower bound temperature_comfort relaxed by slack_temperature), battery SOC
+    bounds and charge/discharge power limits, and a terminal SOC constraint.
     """
 
     def __init__(self,
@@ -198,6 +337,82 @@ class MPCController_HybridDHW(MPCController):
                     lp_solver: str | None = None,
                     fix_binaries: bool = False
                     ):
+        """
+        Parameters
+        ----------
+        name : str
+            Name of the controller.
+        horizon : float
+            Prediction/optimization horizon [h]; the number of optimization
+            steps is int(horizon // time_step_h). Must be > 0.
+        time_step_h : float
+            Time step of the optimization problem [h]; the simulation state
+            and the predictions are sampled every time_step_h hours inside
+            the problem.
+        heat_pump_name : str
+            Name of the controlled heat pump component; the action sent to it
+            is its on/off status (0/1 [-]).
+        storage_temperature_sensor : str | None, optional
+            Name of the sensor measuring the hot-water storage temperature [K].
+            If None, the initial storage-temperature parameter defaults to
+            323.15 K (50 °C). Defaults to None.
+        battery_SOC_sensor : str | None, optional
+            Name of the sensor measuring the battery state of charge [-].
+            If None, the initial SOC parameter defaults to 0.5. Defaults to
+            None.
+        PV_power_predictor_name : str | None, optional
+            Name of the predictor for the PV power; compulsory if a PV panel is
+            present. Defaults to None.
+        heat_demand_predictor_name : str | None, optional
+            Name of the predictor for the DHW heat demand [kW]; compulsory if a
+            heat demand is present. Defaults to None.
+        electricity_demand_predictor_name : str | None, optional
+            Name of the predictor for the electricity demand [kW]; compulsory if
+            an electricity demand is present. Defaults to None.
+        temperature_comfort : float, optional
+            Lower comfort bound of the storage temperature [°C], converted
+            internally to kelvin (+ 273.15); the storage temperature may go
+            below it only by paying the slack variable. Defaults to 40.
+        temperature_max : float, optional
+            Hard upper bound of the storage temperature [°C], converted
+            internally to kelvin (+ 273.15). Defaults to 80.
+        bounds_SOC : Tuple[float, float], optional
+            (min, max) bounds of the battery state of charge [-], used for
+            the battery energy limits. Defaults to (0.3, 0.9).
+        cost_of_temperature_violation : float, optional
+            Cost coefficient of the temperature-comfort slack in the
+            objective; the slack is in [K], so the coefficient acts as [EUR/K]
+            per optimization step. Defaults to 1000.0.
+        minimum_time_off_h : float | None, optional
+            Minimum time the heat pump must remain OFF before it can be
+            switched ON again [h]; converted internally to seconds (multiplied
+            by 3600) by the base Controller. Defaults to None (no constraint).
+        minimum_time_on_h : float | None, optional
+            Minimum time the heat pump must remain ON before it can be
+            switched OFF again [h]; converted internally to seconds (multiplied
+            by 3600). Defaults to None (no constraint).
+        pv_power_prediction_type : str, optional
+            Interpretation of the PV predictor output: 'PV power' (the
+            predictor returns the PV power [kW] directly) or 'Solar radiation'
+            (the predictor returns two columns, direct normal and diffuse
+            horizontal irradiance [W/m^2], converted to PV power [kW] via the
+            plane-of-array irradiation and the panel installed power [kW]).
+            Defaults to 'PV power'.
+        warm_start : bool, optional
+            If True, warm-start each solve from the shifted previous solution.
+            Defaults to True.
+        solve_every_k_steps : int, optional
+            Solve the problem only every k simulation steps and hold the planned
+            actions in between; must be >= 1. Defaults to 1.
+        lp_solver : str | None, optional
+            Name of an LP solver (e.g. "OSQP") used for the LP twin of the
+            problem when `fix_binaries` is True; None disables the LP twin.
+            Defaults to None.
+        fix_binaries : bool, optional
+            If True and an `lp_solver` is set and a previous solution exists,
+            the binary statuses are pinned to the shifted previous solution and
+            the LP twin is solved instead of the MILP. Defaults to False.
+        """
         self.PV_power_predictor_name = PV_power_predictor_name
         self.PV_power_prediction_type = pv_power_prediction_type
         self.heat_demand_predictor_name = heat_demand_predictor_name
@@ -233,6 +448,16 @@ class MPCController_HybridDHW(MPCController):
             fix_binaries = fix_binaries)
         
     def load_controlled_components(self, components):
+        """
+        Resolve the system components from the environment and check the
+        consistency between predictors and components.
+
+        Raises
+        ------
+        BaseException
+            If a PV panel, heat demand or electricity demand is present but the
+            corresponding predictor name was not provided.
+        """
         self.heat_pump = find_object_of_type(HeatPump, components)
         self.pv_panel = find_object_of_type(PVpanel, components)
         self.battery = find_object_of_type(Battery, components)
@@ -257,6 +482,12 @@ class MPCController_HybridDHW(MPCController):
             raise(BaseException, 'Electricity demand is present but no electricity demand predictor is provided')
         
     def initialize(self, ctx: InitContext):
+        """
+        Build the MILP (and the LP twin if `lp_solver` is set) from the
+        components' ratings, connect the predictors, read the first
+        observation, and perform the first parameter update from the initial
+        state.
+        """
         super().initialize(ctx)
         # The optimization problem is initialized at the beginning, and then updated using parameters
         # Connecting to the predictors:
@@ -332,7 +563,24 @@ class MPCController_HybridDHW(MPCController):
 
     def _build_problem(self, status_hp, status_res, constant_parameters, variable_parameters):
         """Build the cvxpy problem. `status_hp`/`status_res` are either boolean Variables (MILP)
-        or Parameters (LP twin); everything else is shared between the two."""
+        or Parameters (LP twin); everything else is shared between the two.
+
+        Decision variables (vectors of length TIME_HORIZON = int(horizon // time_step_h)):
+        temperature_hot_water_storage [K], energy_battery [kWh], power_from_grid,
+        power_to_grid, power_to_battery, power_from_battery, power_heat_pump,
+        power_resistance [kW], status_heat_pump / status_resistance (boolean [-]),
+        slack_temperature [K].
+
+        Objective (minimized): ENERGY_COST [EUR/kWh] * sum(power_from_grid)
+        - ENERGY_VALUE [EUR/kWh] * sum(power_to_grid)
+        + COST_OF_TEMPERATURE_VIOLATION * sum(slack_temperature).
+
+        Constraints: bus power balance, thermal-storage temperature dynamics with
+        losses, battery energy dynamics, storage-temperature upper bound and
+        comfort lower bound (relaxed by slack_temperature), battery SOC bounds,
+        charge/discharge power limits, non-negativity of powers and slack, and a
+        terminal battery SOC constraint.
+        """
         TIME_HORIZON = int(self.horizon // self.optimization_time_step_h)
         problem = MPCProblem()
         problem.constant_parameters = constant_parameters
@@ -378,6 +626,31 @@ class MPCController_HybridDHW(MPCController):
         return problem
     
     def _compute_action(self, state):
+        """
+        Solve the MPC problem for the current state and return the first-step action.
+
+        The on/off statuses of the heat pump and of the resistance heater are
+        read from the first entry of the optimal status variables and must be
+        integer (checked up to an absolute tolerance of 1e-5).
+
+        Parameters
+        ----------
+        state : SimulationState
+            Current simulation state (time and time_step in [s], time_id as
+            integer step index).
+
+        Returns
+        -------
+        dict
+            {component_name: 0/1} for each controlled component that is present
+            (heat pump and/or resistance heater).
+
+        Raises
+        ------
+        ValueError
+            If the solver did not find an optimal solution, or if a status
+            variable is not integer.
+        """
         action = {}
         if self.fix_binaries and self.lp_problem is not None and self._previous_solution is not None:
             self._solve_lp_relaxed(state)
@@ -424,6 +697,9 @@ class MPCController_HybridDHW(MPCController):
             self._store_solution(self.lp_problem)
 
     def _extract_action_plan(self):
+        """Full-horizon on/off action plan {component_name: int array} from the last
+        solve, used to hold the actions between solves when
+        `solve_every_k_steps` > 1; returns None if no status was solved."""
         plan = {}
         variables = self.problem.variables
         if self.heat_pump is not None and variables['status_heat_pump'].value is not None:
@@ -433,6 +709,11 @@ class MPCController_HybridDHW(MPCController):
         return plan or None
     
     def get_obs(self, environment, state) -> Dict[str, Any]:
+        """
+        Read the configured sensors into `self.obs` and return the observation
+        dict (keys: 'temperature_storage' [K] and/or 'soc_battery' [-],
+        depending on which sensors were provided).
+        """
         self.obs = {}
         for var_name, sensor in self.sensors.items():
             if sensor:
@@ -441,6 +722,18 @@ class MPCController_HybridDHW(MPCController):
 
 
     def update_problem_parameters(self, state: SimulationState):
+        """
+        Refresh the cvxpy parameter values from the current observations and
+        predictions: TH_DEMAND and EL_DEMAND [kW], POWER_PV [kW],
+        TEMPERATURE_STORAGE_0 [K], SOC_0 [-], and the derived B_TES [K]
+        (heat-demand term of the storage-temperature dynamics).
+
+        Parameters
+        ----------
+        state : SimulationState
+            Current simulation state (time and time_step in [s], time_id as
+            integer step index).
+        """
         # Method that updates problem parameters depending on the current state of the simulation
         param = self.problem.variable_parameters
         # Prediction of future heat demand
@@ -470,6 +763,28 @@ class MPCController_HybridDHW(MPCController):
                 
     
     def safe_predict(self, predictor: Predictor | None, state: SimulationState, prediction_required_size: int):
+        """
+        Return `predictor.predict(state, optimization_time_step_h)` truncated to
+        `prediction_required_size` entries.
+
+        If no predictor is given, or the prediction cannot be truncated, a zero
+        array of length int(horizon // (state.time_step/3600)) (truncated to the
+        required size) is returned, i.e. no demand/PV is assumed.
+
+        Parameters
+        ----------
+        predictor : Predictor | None
+            The predictor to query; None means "no prediction available".
+        state : SimulationState
+            Current simulation state (time_step in [s]).
+        prediction_required_size : int
+            Number of horizon steps for which the prediction is needed [-].
+
+        Returns
+        -------
+        np.ndarray
+            Prediction values, truncated to `prediction_required_size` entries.
+        """
         if predictor:  # If no predictor is loaded, it takes "None" value
             pred = predictor.predict(state, self.optimization_time_step_h)
             try:
@@ -482,6 +797,32 @@ class MPCController_HybridDHW(MPCController):
 
 @dataclass
 class MPCProblem:
+    """
+    Container for a cvxpy MPC problem: decision variables, constant and variable
+    parameters, constraints, and the cp.Problem itself.
+
+    After `problem.solve(...)`, the solver outcome is available as
+    `problem.problem.status` ('optimal' or 'optimal_inaccurate' are accepted by
+    MPCController) and the optimal values of the decision variables in
+    `problem.variables[name].value`.
+
+    Attributes
+    ----------
+    constraints : List | None
+        List of cvxpy constraints of the problem.
+    variables : Dict[str, cp.Variable] | None
+        Decision variables, keyed by name (see
+        MPCController_HybridDHW._build_problem for the names and units).
+    constant_parameters : Dict[str, float] | None
+        Scalar constants of the problem (component ratings, efficiencies,
+        prices, cost coefficients...).
+    variable_parameters : Dict[str, cp.Parameter] | None
+        cvxpy Parameters refreshed at each step from the state and the
+        predictions (e.g. POWER_PV, EL_DEMAND, TH_DEMAND [kW],
+        TEMPERATURE_STORAGE_0 [K], SOC_0 [-], B_TES [K]).
+    problem : cp.Problem | None
+        The cvxpy Problem (objective + constraints) that is solved.
+    """
     constraints: List | None = None
     variables: Dict[str, cp.Variable] | None = None
     constant_parameters: Dict[str, float] | None = None
