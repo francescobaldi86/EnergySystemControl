@@ -267,10 +267,10 @@ class OfflineForecastPredictor(Predictor):
 
         pred = out.loc[target_index, self.variable_to_predict]
         if time_step_prediction_h is None:
-            return pred
+            return pred.values
         pred = self.adjust_prediction_to_timestep(pred.values, time_step_prediction_h)
 
-        return pred
+        return pred.values
 
 
     
