@@ -15,8 +15,8 @@ per-component action lists given in ``actions``.
 
 ``AGENT_REGISTRY`` maps the ``'type'`` strings used in the agent config dicts
 (``'q_learning'``, ``'sarsa'``, ``'ddqn'``) to the agent classes. Agent states use
-the internal units of the package (temperatures [K], powers [kW]); simulation
-times are in [s].
+the internal units of the package (temperatures `K`, powers `kW`); simulation
+times are in `s`.
 """
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Tuple
@@ -76,12 +76,12 @@ class RLAgent(ABC):
             - ``'type'`` : str -- agent type, must be a key of ``AGENT_REGISTRY``
               (``'q_learning'``, ``'sarsa'``, ``'ddqn'``).
             - ``'actions'`` : Dict[str, List[Any]] -- per-component list of allowed
-              action values [-].
+              action values `-`.
             - ``'config info'`` : dict -- keyword arguments for the agent
-              constructor (e.g. ``'epsilon'`` [-], ``'decay'`` [h], ``'alpha'`` [-],
-              ``'gamma'`` [-], ``'min_epsilon'`` [-], ``'exploration_policy'``;
-              for DDQN also ``'state_dim'`` [-], ``'hidden_layers'``, ``'buffer_size'`` [-],
-              ``'batch_size'`` [-], ``'target_update_freq'`` [-], ``'tau'`` [-]).
+              constructor (e.g. ``'epsilon'`` `-`, ``'decay'`` `h`, ``'alpha'`` `-`,
+              ``'gamma'`` `-`, ``'min_epsilon'`` `-`, ``'exploration_policy'``;
+              for DDQN also ``'state_dim'`` `-`, ``'hidden_layers'``, ``'buffer_size'`` `-`,
+              ``'batch_size'`` `-`, ``'target_update_freq'`` `-`, ``'tau'`` `-`).
 
         Returns
         -------
@@ -125,20 +125,20 @@ class DiscreteActionRLAgent(RLAgent):
         ----------
         actions : Dict[str, List[Any]]
             Mapping of component name to the list of allowed action values for that
-            component [-]. Each value must be a list, else ``ValueError`` is raised.
+            component `-`. Each value must be a list, else ``ValueError`` is raised.
         alpha : float
-            Learning rate [-], in [0, 1].
+            Learning rate `-`, in [0, 1].
         gamma : float
-            Discount factor [-], in [0, 1].
+            Discount factor `-`, in [0, 1].
         epsilon : float
-            Initial exploration probability [-], in [0, 1].
+            Initial exploration probability `-`, in [0, 1].
         decay : float
-            Characteristic time of the exponential decay of ``epsilon`` [h]:
+            Characteristic time of the exponential decay of ``epsilon`` `h`:
             ``epsilon(t) = min_epsilon + (epsilon_0 - min_epsilon) * exp(-(t/3600)/decay)``
-            with ``t`` the simulation time in [s]. If falsy (None or 0), the decay is
+            with ``t`` the simulation time in `s`. If falsy (None or 0), the decay is
             disabled and ``epsilon`` stays constant.
         min_epsilon : float
-            Lower bound of ``epsilon`` during the decay [-].
+            Lower bound of ``epsilon`` during the decay `-`.
         exploration_policy : ExplorationPolicy, optional
             Policy used to draw an action during exploration, called as
             ``select_action(state, valid_actions, obs)``. If None, a uniformly random
@@ -197,14 +197,14 @@ class DiscreteActionRLAgent(RLAgent):
         state : tuple
             Discrete RL state (Q-table key).
         valid_actions : list of int
-            Indices of the currently valid actions [-].
+            Indices of the currently valid actions `-`.
         obs : dict
             Current observations, in internal units (passed to the exploration policy).
 
         Returns
         -------
         idx : int
-            Index of the chosen action in ``action_space`` [-].
+            Index of the chosen action in ``action_space`` `-`.
         action : dict
             The chosen action, ``{component: value}``.
         """
@@ -240,7 +240,7 @@ class DiscreteActionRLAgent(RLAgent):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state; ``state.time`` in [s] is converted to [h]
+            Current simulation state; ``state.time`` in `s` is converted to `h`
             internally for the exponential decay.
         """
 
@@ -291,22 +291,22 @@ class QLearningAgent(DiscreteActionRLAgent):
         Parameters
         ----------
         actions : Dict[str, List[Any]]
-            Mapping of component name to the list of allowed action values [-].
+            Mapping of component name to the list of allowed action values `-`.
         exploration_policy : ExplorationPolicy, optional
             Policy used during exploration, called as
             ``select_action(state, valid_actions, obs)``. Defaults to None
             (uniformly random valid action).
         alpha : float, optional
-            Learning rate [-]. Defaults to 0.1.
+            Learning rate `-`. Defaults to 0.1.
         gamma : float, optional
-            Discount factor [-]. Defaults to 0.99.
+            Discount factor `-`. Defaults to 0.99.
         epsilon : float, optional
-            Initial exploration probability [-]. Defaults to 0.1.
+            Initial exploration probability `-`. Defaults to 0.1.
         decay : float, optional
-            Characteristic time of the exponential epsilon decay [h]; None disables
+            Characteristic time of the exponential epsilon decay `h`; None disables
             the decay. Defaults to None.
         min_epsilon : float, optional
-            Lower bound of epsilon [-]. Defaults to 0.0.
+            Lower bound of epsilon `-`. Defaults to 0.0.
         """
 
         super().__init__(actions, alpha, gamma, epsilon, decay, min_epsilon, exploration_policy)
@@ -321,14 +321,14 @@ class QLearningAgent(DiscreteActionRLAgent):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s], used for the epsilon
+            Current simulation state (``state.time`` in `s`, used for the epsilon
             decay).
         last_state : tuple
             Discrete state at the previous step (Q-table key).
         last_action : dict
             Action taken at the previous step, ``{component: value}``.
         current_reward : float
-            Reward observed after taking ``last_action`` [-].
+            Reward observed after taking ``last_action`` `-`.
         next_state : tuple
             Discrete state at the current step (Q-table key).
         next_action : dict, optional
@@ -361,13 +361,13 @@ class SARSAAgent(DiscreteActionRLAgent):
         Parameters
         ----------
         actions : Dict[str, List[Any]]
-            Mapping of component name to the list of allowed action values [-].
+            Mapping of component name to the list of allowed action values `-`.
         exploration_policy : ExplorationPolicy
             Policy used during exploration.
         alpha : float, optional
-            Learning rate [-]. Defaults to 0.1.
+            Learning rate `-`. Defaults to 0.1.
         gamma : float, optional
-            Discount factor [-]. Defaults to 0.9.
+            Discount factor `-`. Defaults to 0.9.
 
         Note
         ----
@@ -388,13 +388,13 @@ class SARSAAgent(DiscreteActionRLAgent):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
         last_state : tuple
             Discrete state at the previous step (Q-table key).
         last_action : dict
             Action taken at the previous step, ``{component: value}``.
         current_reward : float
-            Reward observed after taking ``last_action`` [-].
+            Reward observed after taking ``last_action`` `-`.
         next_state : tuple
             Discrete state at the current step (Q-table key).
         next_action : dict
@@ -433,18 +433,18 @@ class ContinuousStateDiscreteActionAgent(RLAgent):
         Parameters
         ----------
         actions : Dict[str, List[Any]]
-            Mapping of component name to the list of allowed action values [-].
+            Mapping of component name to the list of allowed action values `-`.
         alpha : float
-            Learning rate [-], in [0, 1].
+            Learning rate `-`, in [0, 1].
         gamma : float
-            Discount factor [-], in [0, 1].
+            Discount factor `-`, in [0, 1].
         epsilon : float
-            Initial exploration probability [-], in [0, 1].
+            Initial exploration probability `-`, in [0, 1].
         decay : float
-            Characteristic time of the exponential epsilon decay [h]; if falsy
+            Characteristic time of the exponential epsilon decay `h`; if falsy
             (None or 0), the decay is disabled. See ``update_epsilon``.
         min_epsilon : float
-            Lower bound of ``epsilon`` during the decay [-].
+            Lower bound of ``epsilon`` during the decay `-`.
         exploration_policy : ExplorationPolicy, optional
             Policy used to draw an action during exploration, called as
             ``select_action(state, valid_actions, obs)``. If None, a uniformly random
@@ -485,7 +485,7 @@ class ContinuousStateDiscreteActionAgent(RLAgent):
         Parameters
         ----------
         valid_actions : dict
-            Mapping of component name to the list of currently valid action values [-].
+            Mapping of component name to the list of currently valid action values `-`.
 
         Returns
         -------
@@ -517,14 +517,14 @@ class ContinuousStateDiscreteActionAgent(RLAgent):
         state : np.ndarray
             Continuous state vector, in internal units.
         valid_actions : list of int
-            Indices of the currently valid actions in the action space [-].
+            Indices of the currently valid actions in the action space `-`.
         obs : dict
             Current observations, in internal units (passed to the exploration policy).
 
         Returns
         -------
         idx : int
-            Index of the chosen action in ``action_space`` [-].
+            Index of the chosen action in ``action_space`` `-`.
         action : dict
             The chosen action, ``{component: value}``.
         """
@@ -544,12 +544,12 @@ class ContinuousStateDiscreteActionAgent(RLAgent):
         """Decay ``epsilon`` exponentially with the simulation time.
 
         ``epsilon(t) = min_epsilon + (epsilon_0 - min_epsilon) * exp(-(t/3600)/decay)``
-        with ``t`` in [s] and ``decay`` in [h]; disabled if ``decay`` is falsy.
+        with ``t`` in `s` and ``decay`` in `h`; disabled if ``decay`` is falsy.
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state; ``state.time`` in [s].
+            Current simulation state; ``state.time`` in `s`.
         """
 
         if self.decay:
@@ -562,13 +562,13 @@ class ContinuousStateDiscreteActionAgent(RLAgent):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
         last_state : np.ndarray
             Continuous state vector at the previous step.
         last_action : dict
             Action taken at the previous step, ``{component: value}``.
         current_reward : float
-            Reward observed after taking ``last_action`` [-].
+            Reward observed after taking ``last_action`` `-`.
         next_state : np.ndarray
             Continuous state vector at the current step.
         next_action : dict, optional
@@ -600,11 +600,11 @@ class _DQNNetwork(nn.Module):
         Parameters
         ----------
         state_dim : int
-            Size of the input state vector [-].
+            Size of the input state vector `-`.
         n_actions : int
-            Number of discrete actions, i.e. size of the output Q-value vector [-].
+            Number of discrete actions, i.e. size of the output Q-value vector `-`.
         hidden_layers : List[int], optional
-            Number of units of each hidden layer [-]. Defaults to None, which uses
+            Number of units of each hidden layer `-`. Defaults to None, which uses
             [64, 64].
         """
 
@@ -672,40 +672,40 @@ class DoubleDeepQLearningAgent(ContinuousStateDiscreteActionAgent):
         Parameters
         ----------
         actions : Dict[str, List[Any]]
-            Mapping of component name to the list of allowed action values [-]; the
+            Mapping of component name to the list of allowed action values `-`; the
             action space is their Cartesian product.
         state_dim : int
-            Dimension of the continuous state vector [-]; must match the length of
+            Dimension of the continuous state vector `-`; must match the length of
             the vector produced by the controller's ``preprocess_state``.
         exploration_policy : ExplorationPolicy, optional
             Policy used during exploration. Defaults to None (uniformly random
             valid action).
         alpha : float, optional
-            Learning rate of the Adam optimizer [-]. Defaults to 1e-3.
+            Learning rate of the Adam optimizer `-`. Defaults to 1e-3.
         gamma : float, optional
-            Discount factor [-]. Defaults to 0.99.
+            Discount factor `-`. Defaults to 0.99.
         epsilon : float, optional
-            Initial exploration probability [-]. Defaults to 0.1.
+            Initial exploration probability `-`. Defaults to 0.1.
         decay : float, optional
-            Characteristic time of the exponential epsilon decay [h]; None disables
+            Characteristic time of the exponential epsilon decay `h`; None disables
             the decay. Defaults to None.
         min_epsilon : float, optional
-            Lower bound of epsilon [-]. Defaults to 0.0.
+            Lower bound of epsilon `-`. Defaults to 0.0.
         hidden_layers : List[int], optional
-            Units per hidden layer of both networks [-]. Defaults to None, which
+            Units per hidden layer of both networks `-`. Defaults to None, which
             uses [64, 64].
         buffer_size : int, optional
-            Maximum number of transitions kept in the replay buffer [-]. Defaults
+            Maximum number of transitions kept in the replay buffer `-`. Defaults
             to 10000.
         batch_size : int, optional
-            Minibatch size sampled from the replay buffer at each learning step [-].
+            Minibatch size sampled from the replay buffer at each learning step `-`.
             Learning starts only once the buffer holds at least ``batch_size``
             transitions. Defaults to 32.
         target_update_freq : int, optional
-            Period of the target-network update, in learning steps [-]. Defaults
+            Period of the target-network update, in learning steps `-`. Defaults
             to 100.
         tau : float, optional
-            Soft-update coefficient [-] in [0, 1]; ``tau = 1.0`` (the default) means
+            Soft-update coefficient `-` in [0, 1]; ``tau = 1.0`` (the default) means
             a hard copy of the online weights into the target network.
 
         Raises
@@ -754,12 +754,12 @@ class DoubleDeepQLearningAgent(ContinuousStateDiscreteActionAgent):
         state : np.ndarray
             Continuous state vector.
         valid_actions : list of int, optional
-            Valid action indices [-]; if None, all actions are considered.
+            Valid action indices `-`; if None, all actions are considered.
 
         Returns
         -------
         idx : int
-            Index in ``action_space`` [-].
+            Index in ``action_space`` `-`.
         action : dict
             The chosen action, ``{component: value}``.
         """
@@ -802,14 +802,14 @@ class DoubleDeepQLearningAgent(ContinuousStateDiscreteActionAgent):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s], used for the epsilon
+            Current simulation state (``state.time`` in `s`, used for the epsilon
             decay).
         last_state : np.ndarray
             Continuous state vector at the previous step.
         last_action : dict
             Action taken at the previous step, ``{component: value}``.
         current_reward : float
-            Reward observed after taking ``last_action`` [-].
+            Reward observed after taking ``last_action`` `-`.
         next_state : np.ndarray
             Continuous state vector at the current step.
         next_action : dict, optional

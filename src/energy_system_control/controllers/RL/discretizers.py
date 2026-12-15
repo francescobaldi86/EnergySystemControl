@@ -12,8 +12,8 @@ into the discrete state tuple used as key of the agents' Q-table:
   controller's ``obs`` and ``predictions`` dicts using a per-variable config dict.
 
 All quantities are expressed in the internal units of the package (SI units,
-with power in [kW] and energy in [kJ]), so e.g. temperatures are in [K] and
-powers in [kW].
+with power in `kW` and energy in `kJ`), so e.g. temperatures are in `K` and
+powers in `kW`.
 """
 import numpy as np
 
@@ -32,9 +32,9 @@ class TemporalAggregator:
         Parameters
         ----------
         n_blocks : int
-            Number of time blocks to reduce the series to [-].
+            Number of time blocks to reduce the series to `-`.
         agg_func : str, optional
-            Aggregation function applied to each block: "mean", "sum" or "max" [-].
+            Aggregation function applied to each block: "mean", "sum" or "max" `-`.
             Defaults to "mean".
         """
         self.n_blocks = n_blocks
@@ -47,7 +47,7 @@ class TemporalAggregator:
         ----------
         values : np.ndarray
             1D array of values to aggregate, in the unit of the underlying
-            variable (e.g. [kW] for a power forecast).
+            variable (e.g. `kW` for a power forecast).
 
         Returns
         -------
@@ -111,12 +111,12 @@ class Discretizer:
         ----------
         vmin : float
             Lower bound of the first bin, in the unit of the discretized variable
-            (e.g. [K] for a temperature, [kW] for a power, [-] for a SOC).
+            (e.g. `K` for a temperature, `kW` for a power, `-` for a SOC).
         vmax : float
             Upper bound of the last bin, in the same unit as ``vmin``. Must be
             greater than ``vmin``.
         n_bins : int
-            Number of uniform bins [-]. Must be >= 1.
+            Number of uniform bins `-`. Must be >= 1.
         temporal_aggregator : TemporalAggregator, optional
             If provided, array-valued inputs (e.g. forecasts over the prediction
             horizon) are first aggregated over time with this object before
@@ -143,13 +143,13 @@ class Discretizer:
         ----------
         value : float or int or np.ndarray
             Value(s) to discretize, in the unit of the discretized variable
-            (e.g. [K], [kW], [-]). Arrays are optionally reduced over time with
+            (e.g. `K`, `kW`, `-`). Arrays are optionally reduced over time with
             ``temporal_aggregator`` first.
 
         Returns
         -------
         np.ndarray
-            Array of bin indices in ``[0, n_bins - 1]`` [-], one per input value
+            Array of bin indices in ``[0, n_bins - 1]`` `-`, one per input value
             (or per aggregated block).
         """
 
@@ -184,9 +184,9 @@ class StateDiscretizer:
             prediction appears in ``obs`` / ``predictions``) to a dict with keys:
 
             - "min" : float -- lower bound of the first bin, in the unit of the
-              variable (e.g. [K] for a temperature, [kW] for a power, [-] for a SOC).
+              variable (e.g. `K` for a temperature, `kW` for a power, `-` for a SOC).
             - "max" : float -- upper bound of the last bin, same unit as "min".
-            - "bins" : int -- number of uniform bins [-].
+            - "bins" : int -- number of uniform bins `-`.
             - "temporal" : optional dict {"n_blocks": int, "agg": "mean"|"sum"|"max"}
               -- if present, array-valued predictions (e.g. a forecast over the
               prediction horizon) are first aggregated into "n_blocks" values
@@ -228,7 +228,7 @@ class StateDiscretizer:
         ----------
         obs : dict, optional
             Observations, mapping variable name to its current value in internal
-            units (temperatures [K], powers [kW], SOC [-]). Integer values without
+            units (temperatures `K`, powers `kW`, SOC `-`). Integer values without
             a config entry are appended to the state unchanged. Defaults to {}.
         predictions : dict, optional
             Predictions, mapping variable name to a scalar or 1D array (e.g. a

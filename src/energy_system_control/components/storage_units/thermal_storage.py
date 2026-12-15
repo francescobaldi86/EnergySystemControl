@@ -23,9 +23,9 @@ class HotWaterStorage(StorageUnit):
 
     Ports: '<name>_cold_water_input_port' and '<name>_hot_water_output_port' (type
     'fluid'), '<name>_main_heat_input_port' and, optionally,
-    '<name>_aux_heat_input_port' (type 'heat'). Internal state: temperature [K] and
-    SOC [-]. Geometry attributes volume [m3], height [m], diameter [m] and surface
-    [m2] are derived from tank_volume and tank_height.
+    '<name>_aux_heat_input_port' (type 'heat'). Internal state: temperature `K` and
+    SOC `-`. Geometry attributes volume `m3`, height `m`, diameter `m` and surface
+    `m2` are derived from tank_volume and tank_height.
     """
     volume: float
     surface: float
@@ -55,14 +55,14 @@ class HotWaterStorage(StorageUnit):
         hot water output) and one or two heat input ports (main and, optionally,
         auxiliary heat source).
 
-        Energy balance over one time step dt [s]:
+        Energy balance over one time step dt `s`:
             dT = (heat_input + heat_fluid + heat_losses) * dt / (WATER.cp * volume * WATER.rho)
-        with heat flows in [kW], WATER.cp [kJ/(kg K)], volume [m3] and WATER.rho [kg/m3],
-        so the temperature change dT is in [K]. Internal temperatures are stored in [K].
+        with heat flows in `kW`, WATER.cp [kJ/(kg K)], volume `m3` and WATER.rho `kg/m3`,
+        so the temperature change dT is in `K`. Internal temperatures are stored in `K`.
         Heat losses to the ambient are:
-            Q_loss = -convection_coefficient_losses * surface * (T - T_amb) * 1e-3  [kW]
-        with the convection coefficient in [W/m2K] and the tank surface in [m2].
-        The state of charge is SOC = (T - T_cold_water) / (max_temperature - T_cold_water) [-].
+            Q_loss = -convection_coefficient_losses * surface * (T - T_amb) * 1e-3  `kW`
+        with the convection coefficient in [W/m2K] and the tank surface in `m2`.
+        The state of charge is SOC = (T - T_cold_water) / (max_temperature - T_cold_water) `-`.
 
         Sign convention: flows are positive when they enter the component. The cold
         water inlet mass flow is set equal to minus the hot water outlet mass flow
@@ -73,15 +73,15 @@ class HotWaterStorage(StorageUnit):
         name : str
             Name of the component.
         tank_volume : float
-            Storage volume of the tank [L]; converted internally to [m3] multiplying by 1e-3.
+            Storage volume of the tank `L`; converted internally to `m3` multiplying by 1e-3.
         tank_height : float, optional
-            Height of the tank [m]. If None, a height-to-diameter ratio of 2.0 is assumed
-            (height = (16 * volume / pi)^(1/3), with volume in [m3]). Defaults to None.
+            Height of the tank `m`. If None, a height-to-diameter ratio of 2.0 is assumed
+            (height = (16 * volume / pi)^(1/3), with volume in `m3`). Defaults to None.
         max_temperature : float, optional
-            Maximum allowed storage temperature [°C]; converted internally to kelvin via
+            Maximum allowed storage temperature `°C`; converted internally to kelvin via
             C2K. Defaults to 80.
         T_0 : float, optional
-            Starting temperature of the tank [°C]; converted internally to kelvin via C2K.
+            Starting temperature of the tank `°C`; converted internally to kelvin via C2K.
             Defaults to 40.0.
         convection_coefficient_losses : float, optional
             Convection coefficient used to calculate the heat losses to the ambient where
@@ -92,7 +92,7 @@ class HotWaterStorage(StorageUnit):
             environmental data. Defaults to True.
         T_amb : float, optional
             Ambient temperature used to calculate the heat losses when located_inside is
-            True [°C]; converted internally to kelvin via C2K. Defaults to 22.
+            True `°C`; converted internally to kelvin via C2K. Defaults to 22.
         use_aux_heat_port : bool, optional
             Whether to instantiate an auxiliary heat input port in addition to the main
             one. Defaults to False.
@@ -133,17 +133,17 @@ class HotWaterStorage(StorageUnit):
         """
         Advance the tank temperature by one time step.
 
-        The cold water inlet mass flow [kg/s] is set to minus the hot water outlet mass
-        flow [kg/s] (water mass conservation); the heat carried by the water is computed
-        from the port temperatures [K] and WATER.cp [kJ/(kg K)] as a flow in [kW]. The
-        temperature update uses the heat flows in [kW] and state.time_step [s]:
+        The cold water inlet mass flow `kg/s` is set to minus the hot water outlet mass
+        flow `kg/s` (water mass conservation); the heat carried by the water is computed
+        from the port temperatures `K` and WATER.cp [kJ/(kg K)] as a flow in `kW`. The
+        temperature update uses the heat flows in `kW` and state.time_step `s`:
             dT = (heat_input + heat_fluid + heat_losses) * dt / (WATER.cp * volume * WATER.rho)
         and SOC is updated via temperature_to_SOC.
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state; `state.time_step` is the time step [s].
+            Current simulation state; `state.time_step` is the time step `s`.
         action : optional
             Not used (heat inputs are imposed through the heat ports).
         """
@@ -167,11 +167,11 @@ class HotWaterStorage(StorageUnit):
 
     def calculate_losses(self, state: SimulationState):
         """
-        Heat losses to the ambient [kW] (negative when the tank is warmer than the ambient).
+        Heat losses to the ambient `kW` (negative when the tank is warmer than the ambient).
 
-        Q_loss = -convection_coefficient_losses [W/m2K] * surface [m2] * (T - T_amb) [K] * 1e-3
-        The ambient temperature is T_amb [K] if located_inside, otherwise the outdoor air
-        temperature from state.environmental_data.temperature_ambient [K].
+        Q_loss = -convection_coefficient_losses [W/m2K] * surface `m2` * (T - T_amb) `K` * 1e-3
+        The ambient temperature is T_amb `K` if located_inside, otherwise the outdoor air
+        temperature from state.environmental_data.temperature_ambient `K`.
 
         Parameters
         ----------
@@ -181,7 +181,7 @@ class HotWaterStorage(StorageUnit):
         Returns
         -------
         float
-            Heat loss flow [kW].
+            Heat loss flow `kW`.
         """
         ambient_temperature = self.T_amb if self.located_inside else state.environmental_data.temperature_ambient
         losses = -self.convection_coefficient_losses * self.surface * (self.temperature - ambient_temperature) * 1e-3
@@ -200,7 +200,7 @@ class HotWaterStorage(StorageUnit):
         Returns
         -------
         dict
-            {port_name: {'T': temperature [K]}} for each updated port.
+            {port_name: {'T': temperature `K`}} for each updated port.
         """
         output = {}
 
@@ -221,9 +221,9 @@ class HotWaterStorage(StorageUnit):
         """
         Convert the tank temperature to a state of charge.
 
-        SOC = (T - T_cold_water) / (max_temperature - T_cold_water) [-], with all
-        temperatures in [K]. T_cold_water is taken from
-        state.environmental_data.temperature_cold_water [K]; if unavailable, 20 °C
+        SOC = (T - T_cold_water) / (max_temperature - T_cold_water) `-`, with all
+        temperatures in `K`. T_cold_water is taken from
+        state.environmental_data.temperature_cold_water `K`; if unavailable, 20 °C
         (C2K(20)) is assumed.
 
         Parameters
@@ -234,7 +234,7 @@ class HotWaterStorage(StorageUnit):
         Returns
         -------
         float
-            State of charge [-].
+            State of charge `-`.
         """
         try:
             T_cold_water = state.environmental_data.temperature_cold_water
@@ -244,7 +244,7 @@ class HotWaterStorage(StorageUnit):
 
     def initialize(self, ctx: InitContext):
         """
-        Initialize the tank at T_0 [K], compute SOC_0, set the heat input port
+        Initialize the tank at T_0 `K`, compute SOC_0, set the heat input port
         temperatures to T_0, then call the parent initializer.
 
         Parameters
@@ -264,7 +264,7 @@ class HotWaterStorage(StorageUnit):
 class MultiNodeHotWaterTank(HotWaterStorage):
     """
     Stratified hot water storage tank: the tank volume is split into `number_of_layers`
-    horizontal layers, each with its own temperature T_layer [K]. Extends HotWaterStorage
+    horizontal layers, each with its own temperature T_layer `K`. Extends HotWaterStorage
     with a multi-layer energy balance (see the __init__ docstring for the model equations,
     assumptions and parameters).
     """
@@ -303,12 +303,12 @@ class MultiNodeHotWaterTank(HotWaterStorage):
         Stratified model of a hot water storage tank. Modeling reference is Leclercq et al. (2024) "Dynamic modeling and experimental validation of an electric water heater with a double storage tank configuraiton." ECOS 2024 Proceedings.
 
         The tank is discretized into `number_of_layers` horizontal layers; the temperature
-        of each layer T_layer [K] is advanced by solving a tridiagonal linear system
+        of each layer T_layer `K` is advanced by solving a tridiagonal linear system
         (scipy.linalg.solve_banded) that accounts for heat conduction/convection between
         adjacent layers, heat losses through the lateral tank surface, water advection
         between layers and heat injection from the heat input ports. The overall tank
-        temperature is the mean of the layer temperatures [K] and
-        SOC = (T - T_cold_water) / (max_temperature - T_cold_water) [-].
+        temperature is the mean of the layer temperatures `K` and
+        SOC = (T - T_cold_water) / (max_temperature - T_cold_water) `-`.
 
         Note that it is assumed that:
         - Layer numbering starts from the top: 0 is the top layer (node), N-1 is the bottom layer (node)
@@ -316,43 +316,43 @@ class MultiNodeHotWaterTank(HotWaterStorage):
         - Heat addition from each source happens within a single node or over a height
           interval (list of two heights); nodes cannot have multiple functions (e.g. the
           hot water outlet node cannot also be the heating node)
-        - All heights are measured from the bottom of the tank [m]
+        - All heights are measured from the bottom of the tank `m`
 
         Parameters
         ----------
         name : str
             Name of the component.
         tank_volume : float
-            Storage volume of the tank [L]; converted internally to [m3] multiplying by 1e-3.
+            Storage volume of the tank `L`; converted internally to `m3` multiplying by 1e-3.
         tank_height : float, optional
-            Height of the tank [m]. If None, a height-to-diameter ratio of 2.0 is assumed
-            (height = (16 * volume / pi)^(1/3), with volume in [m3]). Defaults to None.
+            Height of the tank `m`. If None, a height-to-diameter ratio of 2.0 is assumed
+            (height = (16 * volume / pi)^(1/3), with volume in `m3`). Defaults to None.
         max_temperature : float, optional
-            Maximum allowed storage temperature [°C]; converted internally to kelvin via
+            Maximum allowed storage temperature `°C`; converted internally to kelvin via
             C2K. Defaults to 80.
         height_cold_water_input : float, optional
-            Height [m] above the tank bottom at which cold water is injected; mapped to the
+            Height `m` above the tank bottom at which cold water is injected; mapped to the
             containing layer. Defaults to None (bottom layer, node N-1).
         height_hot_water_output : float, optional
-            Height [m] above the tank bottom of the hot water outlet; mapped to the
+            Height `m` above the tank bottom of the hot water outlet; mapped to the
             containing layer. Defaults to None (top layer, node 0).
         height_main_heat_input : float | list, optional
-            Height [m] above the tank bottom of the main heat input, or a list of two
-            heights [lower, upper] in [m] delimiting the heated interval. Defaults to None
+            Height `m` above the tank bottom of the main heat input, or a list of two
+            heights [lower, upper] in `m` delimiting the heated interval. Defaults to None
             (bottom layer, node N-1).
         height_aux_heat_input : float | list, optional
-            Height [m] above the tank bottom of the auxiliary heat input, or a list of two
-            heights [lower, upper] in [m] delimiting the heated interval. Defaults to None
+            Height `m` above the tank bottom of the auxiliary heat input, or a list of two
+            heights [lower, upper] in `m` delimiting the heated interval. Defaults to None
             (bottom layer, node N-1).
         number_of_layers : int, optional
-            Number of layers (nodes) used to discretize the tank [-]. A minimum value of 3
+            Number of layers (nodes) used to discretize the tank `-`. A minimum value of 3
             is recommended (not enforced in code). Defaults to 5.
         T_0 : float, optional
-            Starting temperature of the tank [°C] (at initialization a small decreasing
+            Starting temperature of the tank `°C` (at initialization a small decreasing
             gradient is applied across the layers); converted internally to kelvin via
             C2K. Defaults to 40.0.
         convection_effect_coefficient : float, optional
-            Factor [-] by which the heat exchange coefficient between adjacent layers is
+            Factor `-` by which the heat exchange coefficient between adjacent layers is
             multiplied when convection is included (i.e. when a lower layer is warmer than
             the layer above). Defaults to 1_000.
         convection_coefficient_losses : float, optional
@@ -364,7 +364,7 @@ class MultiNodeHotWaterTank(HotWaterStorage):
             environmental data. Defaults to True.
         T_amb : float, optional
             Ambient temperature used to calculate the heat losses when located_inside is
-            True [°C]; converted internally to kelvin via C2K. Defaults to 22.0.
+            True `°C`; converted internally to kelvin via C2K. Defaults to 22.0.
         """
         super().__init__(name, 
                          tank_volume = tank_volume, 
@@ -404,15 +404,15 @@ class MultiNodeHotWaterTank(HotWaterStorage):
         Parameters
         ----------
         input_heights : float | list | None
-            None (use `default`), a single height [m] above the tank bottom, or a list of
-            two heights [lower, upper] in [m] delimiting the heated interval.
+            None (use `default`), a single height `m` above the tank bottom, or a list of
+            two heights [lower, upper] in `m` delimiting the heated interval.
         default : int | None
             Layer id used when input_heights is None.
 
         Returns
         -------
         np.ndarray
-            Vector of length number_of_layers with the fraction [-] of each layer covered
+            Vector of length number_of_layers with the fraction `-` of each layer covered
             by the heat input (1.0 for a fully covered layer).
 
         Raises
@@ -450,7 +450,7 @@ class MultiNodeHotWaterTank(HotWaterStorage):
         Parameters
         ----------
         height : float | int | None
-            Height [m] above the tank bottom; if None (or 0), `default` is used.
+            Height `m` above the tank bottom; if None (or 0), `default` is used.
         default : int
             Layer id returned when height is None or 0.
         output_type : str, optional
@@ -474,18 +474,18 @@ class MultiNodeHotWaterTank(HotWaterStorage):
         """
         Advance the layer temperatures by one time step.
 
-        The water mass flows between adjacent layers [kg/s] are derived from the hot
+        The water mass flows between adjacent layers `kg/s` are derived from the hot
         water outlet demand; if the flows or the ordering of the layer temperatures
         changed with respect to the previous step, the tridiagonal matrix A is rebuilt
         and the linear system A @ T_new = -(B @ T_layer + C) is solved with
         scipy.linalg.solve_banded. The tank temperature is set to the mean of T_layer
-        [K] and SOC via temperature_to_SOC; the cold water inlet port mass flow [kg/s]
-        and heat flow [kW] are updated accordingly.
+        `K` and SOC via temperature_to_SOC; the cold water inlet port mass flow `kg/s`
+        and heat flow `kW` are updated accordingly.
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state; `state.time_step` is the time step [s].
+            Current simulation state; `state.time_step` is the time step `s`.
         action : optional
             Not used (flows are imposed through the connected ports).
 
@@ -544,13 +544,13 @@ class MultiNodeHotWaterTank(HotWaterStorage):
         Returns
         -------
         internal_flows : np.ndarray
-            Mass flow between adjacent layers [kg/s].
+            Mass flow between adjacent layers `kg/s`.
 
         inlet_flow : float
-            Mass flow entering the tank [kg/s].
+            Mass flow entering the tank `kg/s`.
 
         outlet_flow : float
-            Mass flow leaving the tank [kg/s].
+            Mass flow leaving the tank `kg/s`.
         """
 
         n = self.number_of_layers
@@ -603,9 +603,9 @@ class MultiNodeHotWaterTank(HotWaterStorage):
         internal_heat_exchange_coefficients : np.ndarray
             Heat exchange coefficients between adjacent layers [W/(m2 K)], length n+1.
         internal_water_flows : np.ndarray
-            Mass flow between adjacent layers [kg/s], length n-1 (positive upward).
+            Mass flow between adjacent layers `kg/s`, length n-1 (positive upward).
         outlet_water_flow : float
-            Mass flow leaving the tank at the hot water outlet [kg/s].
+            Mass flow leaving the tank at the hot water outlet `kg/s`.
         """
         n = self.number_of_layers
         # ------------------------------------------------------------------
@@ -668,7 +668,7 @@ class MultiNodeHotWaterTank(HotWaterStorage):
         state : SimulationState
             Current simulation state.
         inlet_water_flow : float
-            Mass flow entering the tank at the cold water inlet [kg/s].
+            Mass flow entering the tank at the cold water inlet `kg/s`.
 
         Returns
         -------
@@ -692,8 +692,8 @@ class MultiNodeHotWaterTank(HotWaterStorage):
     def set_inherited_port_values(self, state: SimulationState):
         """
         Propagate the layer temperatures to the ports: the hot water output port gets the
-        temperature of the outlet layer [K], each heat input port gets the (maximum)
-        temperature of its heating layer(s) [K].
+        temperature of the outlet layer `K`, each heat input port gets the (maximum)
+        temperature of its heating layer(s) `K`.
 
         Parameters
         ----------
@@ -703,7 +703,7 @@ class MultiNodeHotWaterTank(HotWaterStorage):
         Returns
         -------
         dict
-            {port_name: {'T': T_port [K]}} for each updated port.
+            {port_name: {'T': T_port `K`}} for each updated port.
         """
         output = {}
         
@@ -724,14 +724,14 @@ class MultiNodeHotWaterTank(HotWaterStorage):
         
     def initialize(self, ctx: InitContext):
         """
-        Initialize the multi-layer state: T_layer set to T_0 [K] with a small decreasing
+        Initialize the multi-layer state: T_layer set to T_0 `K` with a small decreasing
         gradient from top to bottom, zero water mass flow, and the matrices A and B built
         for the first step, then call the parent (HotWaterStorage) initializer.
 
         Parameters
         ----------
         ctx : InitContext
-            Initialization context (ctx.state is the simulation state; its time_step [s]
+            Initialization context (ctx.state is the simulation state; its time_step `s`
             is used to build matrix_B).
         """
         state = ctx.state

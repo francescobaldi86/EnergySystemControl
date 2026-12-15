@@ -35,7 +35,7 @@ class Inverter(CompositeComponent):
       to the internal AC bus port through its '<name>_inverter_dc_port' and
       '<name>_inverter_ac_port'.
 
-    All ports are on the 'electricity' layer and carry power flows in [kW].
+    All ports are on the 'electricity' layer and carry power flows in `kW`.
     Sign convention: a flow is positive when it enters the component and
     negative when it leaves it. PV power and the ESS (battery) connect on
     the DC side; the grid, the engine and the AC loads connect on the AC
@@ -58,7 +58,7 @@ class Inverter(CompositeComponent):
         name : str
             Name of the component; used as prefix for all port and internal component names.
         design_efficiency : float, optional
-            Design conversion efficiency [-] of the DC/AC converter, used when efficiency_type = 'fixed'. Defaults to 0.92.
+            Design conversion efficiency `-` of the DC/AC converter, used when efficiency_type = 'fixed'. Defaults to 0.92.
         efficiency_type : str, optional
             Type of the internal inverter converter; currently only 'fixed' is supported, which creates a FixedEfficiencyInverterConverter with the given design_efficiency. Defaults to 'fixed'.
         number_of_ac_output_ports : int, optional
@@ -108,10 +108,10 @@ class InverterConverter(ImplicitComponent):
     """
     Implicit DC/AC inverter converter with one AC port and one DC port.
 
-    Both ports are on the 'electricity' layer and carry power flows in [kW].
+    Both ports are on the 'electricity' layer and carry power flows in `kW`.
     The component is solved by its balance method: given the flow on one
     port, it computes the flow on the other through the conversion
-    efficiency eta = self.efficiency [-]:
+    efficiency eta = self.efficiency `-`:
     - AC to DC (positive AC flow, i.e. power entering from the AC side):
       dc_flow = -ac_flow * eta
     - DC to AC (positive DC flow, i.e. power entering from the DC side):
@@ -132,7 +132,7 @@ class InverterConverter(ImplicitComponent):
         name : str
             Name of the component; the ports are named '<name>_ac_port' and '<name>_dc_port'.
         design_efficiency : float
-            Design conversion efficiency [-] used by the balance equations.
+            Design conversion efficiency `-` used by the balance equations.
         """
         self.design_efficiency = design_efficiency
         self.ac_port_name = f'{name}_ac_port'
@@ -151,12 +151,12 @@ class InverterConverter(ImplicitComponent):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (time_step in [s]); not used by this component.
+            Current simulation state (time_step in `s`); not used by this component.
 
         Returns
         -------
         tuple
-            (is_solved, updated_ports): is_solved is True if exactly one port already had a flow [kW] and the other was computed, False if both flows are still None. updated_ports is the list of port names whose flow was set.
+            (is_solved, updated_ports): is_solved is True if exactly one port already had a flow `kW` and the other was computed, False if both flows are still None. updated_ports is the list of port names whose flow was set.
 
         Raises
         ------
@@ -186,12 +186,12 @@ class InverterConverter(ImplicitComponent):
         
     @property
     def efficiency(self):
-        """Conversion efficiency [-] used for the current balance, from get_efficiency()."""
+        """Conversion efficiency `-` used for the current balance, from get_efficiency()."""
         return self.get_efficiency()
 
 class FixedEfficiencyInverterConverter(InverterConverter):
     """Inverter converter with a constant conversion efficiency equal to its design efficiency."""
 
     def get_efficiency(self):
-        """Return the constant conversion efficiency [-], equal to design_efficiency."""
+        """Return the constant conversion efficiency `-`, equal to design_efficiency."""
         return self.design_efficiency

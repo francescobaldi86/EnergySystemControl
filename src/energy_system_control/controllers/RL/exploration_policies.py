@@ -31,7 +31,7 @@ class ExplorationPolicy(ABC):
         Parameters
         ----------
         config_info : dict
-            Policy-specific configuration [-]. For :class:`EpsilonGreedy` it may
+            Policy-specific configuration `-`. For :class:`EpsilonGreedy` it may
             contain a ``'bias function'`` entry (see :class:`EpsilonGreedy`).
         """
 
@@ -42,21 +42,16 @@ class ExplorationPolicy(ABC):
     def select_action(self, agent, state, obs):
         """Select an action index among the valid ones (exploration step).
 
-        Called by the agents as ``select_action(state, valid_actions, obs)``.
-        Note: the parameter names in this abstract signature are historical;
-        concrete policies and callers use ``(state, valid_actions, obs)``.
-
         Parameters
         ----------
+        agent : RLAgent
+            The agent requesting the action.
         state : tuple or np.ndarray
             Current RL state (discrete tuple for tabular agents, continuous
             vector for deep agents).
-        valid_actions : list of int
-            Indices of the currently admissible actions in the agent's action
-            space [-].
         obs : dict
             Current observations, mapping variable name to value in internal
-            units (e.g. temperatures [K], powers [kW]).
+            units (e.g. temperatures `K`, powers `kW`).
 
         Returns
         -------
@@ -120,12 +115,12 @@ class BiasFunction():
         sensor_name : str, optional
             Key of the controller's ``obs`` dict whose value selects the interval
             (e.g. ``'storage tank temperature'``). The bounds in ``config_info``
-            are expressed in the unit of that observation (e.g. [K] for a
+            are expressed in the unit of that observation (e.g. `K` for a
             temperature).
         config_info : Dict[Tuple, list], optional
             Mapping of ``(lower, upper]`` bounds of the observed value (in the unit
             of the observation) to a list of ``(action_value, probability)`` pairs,
-            one per action of the controlled component [-]. The probabilities of
+            one per action of the controlled component `-`. The probabilities of
             the matching interval are renormalized to sum to 1 over the valid
             actions.
 
@@ -151,7 +146,7 @@ class BiasFunction():
         Parameters
         ----------
         valid_actions : list of int
-            Indices of the currently valid actions in the agent's action space [-].
+            Indices of the currently valid actions in the agent's action space `-`.
         obs : dict
             Current observations in internal units; ``obs[self.sensor_name]``
             selects the interval.
@@ -159,7 +154,7 @@ class BiasFunction():
         Returns
         -------
         list of float
-            Probability for each entry of ``valid_actions``, summing to 1 [-].
+            Probability for each entry of ``valid_actions``, summing to 1 `-`.
             Returns ``[1.0]`` if only one action is valid.
 
         Raises
@@ -214,12 +209,12 @@ class EpsilonGreedy(ExplorationPolicy):
         Parameters
         ----------
         config_info : dict
-            Configuration dict [-]. Recognized key:
+            Configuration dict `-`. Recognized key:
 
             - ``'bias function'`` : dict with keys ``'control variable'`` (str, key
               of the ``obs`` dict) and ``'config info'`` (Dict[Tuple, list] mapping
               ``(lower, upper]`` bounds of the observed value, in the unit of the
-              observation e.g. [K], to ``(action_value, probability)`` pairs).
+              observation e.g. `K`, to ``(action_value, probability)`` pairs).
         """
 
         super().__init__(config_info)
@@ -236,9 +231,9 @@ class EpsilonGreedy(ExplorationPolicy):
         state : tuple or np.ndarray
             Current RL state.
         valid_actions : list of int
-            Indices of the currently valid actions in the agent's action space [-].
+            Indices of the currently valid actions in the agent's action space `-`.
         obs : dict
-            Current observations, in internal units (temperatures [K], powers [kW]).
+            Current observations, in internal units (temperatures `K`, powers `kW`).
 
         Returns
         -------

@@ -18,12 +18,12 @@ This module collects ready-to-use rule-based control strategies:
 - :class:`ModulatingFlareController`: proportional control of an emergency
   flare based on the biogas storage SOC.
 
-Unit conventions: powers are in [kW], energies in [kJ], simulation time in
-[s] (inputs given in [h] are converted multiplying by 3600), temperatures read
-from sensors in [K] (inputs in [°C] are converted with C2K), SOCs and load
-factors are dimensionless [-]. Actions returned by :meth:`Controller.get_action`
+Unit conventions: powers are in `kW`, energies in `kJ`, simulation time in
+`s` (inputs given in `h` are converted multiplying by 3600), temperatures read
+from sensors in `K` (inputs in `°C` are converted with C2K), SOCs and load
+factors are dimensionless `-`. Actions returned by :meth:`Controller.get_action`
 are dictionaries mapping component names to dimensionless on/off commands
-(1.0/0.0) or to powers [kW], positive when the flow enters the controlled
+(1.0/0.0) or to powers `kW`, positive when the flow enters the controlled
 component and negative when it leaves it.
 """
 from energy_system_control.controllers.base import HeaterControllerWithBandwidth
@@ -46,38 +46,38 @@ class HeatPumpRuleBasedController(HeaterControllerWithBandwidth):
 
     The action returned by :meth:`get_action` is a dictionary
     ``{controlled_component: 1 | 0 | previous action}``, i.e. a dimensionless
-    on/off command [-].
+    on/off command `-`.
 
     Parameters
     ----------
     name : str
-        Name of the controller [-].
+        Name of the controller `-`.
     controlled_component : str
         Name of the heat pump or heater controlled by this controller.
     temperature_sensor : str
         Name of the sensor measuring the storage temperature; the reading is
-        expected in [K] and is stored under the variable 'Storage temperature'.
+        expected in `K` and is stored under the variable 'Storage temperature'.
     PV_power_sensor : str
-        Name of the sensor measuring the available PV power [kW], stored
+        Name of the sensor measuring the available PV power `kW`, stored
         under the variable 'PV power'.
     temperature_comfort : float
-        Target storage temperature [°C], converted internally to kelvin via
+        Target storage temperature `°C`, converted internally to kelvin via
         C2K.
     temperature_bandwidth : float
-        Allowed temperature bandwidth [K] above ``temperature_comfort`` (a
+        Allowed temperature bandwidth `K` above ``temperature_comfort`` (a
         temperature difference, numerically equal in °C; not converted).
     power_PV_activation : float
-        Minimum PV power [kW] required for PV-based heat-pump activation.
+        Minimum PV power `kW` required for PV-based heat-pump activation.
     max_storage_temperature_for_activation : float, optional
-        Maximum storage temperature [°C] for PV-based activation, converted
+        Maximum storage temperature `°C` for PV-based activation, converted
         internally to kelvin via C2K. Defaults to 60.
     minimum_time_off_h : float, optional
         Minimum time the heat pump must stay OFF before being turned ON again
-        [h], converted to [s] multiplying by 3600. Defaults to None (no
+        `h`, converted to `s` multiplying by 3600. Defaults to None (no
         limitation).
     minimum_time_on_h : float, optional
         Minimum time the heat pump must stay ON before being turned OFF again
-        [h], converted to [s] multiplying by 3600. Defaults to None (no
+        `h`, converted to `s` multiplying by 3600. Defaults to None (no
         limitation).
     """
     def __init__(self, name, 
@@ -108,8 +108,8 @@ class HeatPumpRuleBasedController(HeaterControllerWithBandwidth):
         """
         Compute the heat-pump action combining the bandwidth logic with the PV activation.
 
-        The PV-based external input (1 if the measured PV power [kW] is at
-        least ``power_PV_activation`` and the storage temperature [K] is below
+        The PV-based external input (1 if the measured PV power `kW` is at
+        least ``power_PV_activation`` and the storage temperature `K` is below
         ``max_storage_temperature_for_activation``, else 0) is forwarded to
         :meth:`HeaterControllerWithBandwidth._compute_action`.
 
@@ -143,12 +143,12 @@ class EngineRuleBasedController(Controller):
 
     In English: rule-based on/off controller for an internal combustion engine.
     The engine is turned ON when the net power deficit
-    ``demand - PV_power`` [kW] is at least ``net_power_activation`` [kW] and
-    the battery SOC [-] is at most ``min_soc_activation`` [-]; once started,
+    ``demand - PV_power`` `kW` is at least ``net_power_activation`` `kW` and
+    the battery SOC `-` is at most ``min_soc_activation`` `-`; once started,
     it stays ON for at least ``min_time_on_h`` hours.
 
     The action returned by :meth:`get_action` is
-    ``{controlled_component: 1.0 | 0.0}``, a dimensionless on/off command [-].
+    ``{controlled_component: 1.0 | 0.0}``, a dimensionless on/off command `-`.
     """
     def __init__(self, name: str, 
                 controlled_component: str, 
@@ -162,27 +162,27 @@ class EngineRuleBasedController(Controller):
         Parameters
         ----------
         name : str
-            Name of the controller [-].
+            Name of the controller `-`.
         controlled_component : str
             Name of the controlled engine component.
         electricity_demand_sensor : str
-            Name of the sensor reading the electricity demand [kW], stored
+            Name of the sensor reading the electricity demand `kW`, stored
             under the variable 'demand' (the absolute value is used).
         pv_power_sensor : str
-            Name of the sensor reading the PV power [kW], stored under the
+            Name of the sensor reading the PV power `kW`, stored under the
             variable 'PV_power' (the absolute value is used).
         battery_soc_sensor : str
-            Name of the sensor reading the battery SOC [-], stored under the
+            Name of the sensor reading the battery SOC `-`, stored under the
             variable 'battery_SOC'.
         net_power_activation : float
-            Minimum net power deficit [kW] required to start the engine.
+            Minimum net power deficit `kW` required to start the engine.
         min_soc_activation : float, optional
-            Maximum battery SOC [-] allowing engine activation. Defaults to
+            Maximum battery SOC `-` allowing engine activation. Defaults to
             0.2.
         min_time_on_h : float, optional
-            Minimum time the engine must stay ON once started [h] (the
-            elapsed time ``state.time - last_activation_time`` [s] is
-            converted to [h] dividing by 3600). Defaults to 1.0.
+            Minimum time the engine must stay ON once started `h` (the
+            elapsed time ``state.time - last_activation_time`` `s` is
+            converted to `h` dividing by 3600). Defaults to 1.0.
         """
         super().__init__(name=name,
                          controlled_components=[controlled_component],
@@ -209,13 +209,13 @@ class EngineRuleBasedController(Controller):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
 
         Returns
         -------
         dict
             ``{controlled_component: 1.0 | 0.0}``, a dimensionless on/off
-            command [-].
+            command `-`.
         """
         # Valori dai sensori (ora attesi entrambi come positivi in modulo)
         demand = abs(self.obs['demand'])      
@@ -260,14 +260,14 @@ class ChargeControllerWithEngine(Controller):
 
     The engine follows the same on/off logic as
     :class:`EngineRuleBasedController`: it starts when the net deficit
-    ``demand - PV_power`` [kW] is at least ``net_power_activation`` [kW] and
-    the battery SOC [-] is at most ``min_soc_activation`` [-], and it stays ON
+    ``demand - PV_power`` `kW` is at least ``net_power_activation`` `kW` and
+    the battery SOC `-` is at most ``min_soc_activation`` `-`, and it stays ON
     for at least ``min_time_on_h``. The battery charger action is then the net
     power balance ``PV_power + engine_p_el_design * engine_action - demand``
-    [kW].
+    `kW`.
 
     The action returned by :meth:`get_action` is a dictionary
-    ``{engine_name: 1.0 | 0.0, '<battery_name>_charger': net_balance [kW]}``;
+    ``{engine_name: 1.0 | 0.0, '<battery_name>_charger': net_balance `kW`}``;
     the charger action is positive when charging (power entering the battery).
     """
     def __init__(self, name: str, 
@@ -284,32 +284,32 @@ class ChargeControllerWithEngine(Controller):
         Parameters
         ----------
         name : str
-            Name of the controller [-].
+            Name of the controller `-`.
         battery_name : str
             Name of the battery; its charger is assumed to be named
             ``'<battery_name>_charger'``.
         engine_name : str
             Name of the controlled engine component.
         battery_soc_sensor : str
-            Name of the sensor reading the battery SOC [-], stored under the
+            Name of the sensor reading the battery SOC `-`, stored under the
             variable 'battery_SOC'.
         electricity_demand_sensor : str
-            Name of the sensor reading the electricity demand [kW], stored
+            Name of the sensor reading the electricity demand `kW`, stored
             under the variable 'demand' (the absolute value is used).
         pv_power_sensor : str
-            Name of the sensor reading the PV power [kW], stored under the
+            Name of the sensor reading the PV power `kW`, stored under the
             variable 'PV_power' (the absolute value is used).
         net_power_activation : float
-            Minimum net power deficit [kW] required to start the engine.
+            Minimum net power deficit `kW` required to start the engine.
         engine_p_el_design : float
-            Design electric power of the engine [kW].
+            Design electric power of the engine `kW`.
         min_soc_activation : float, optional
-            Maximum battery SOC [-] allowing engine activation. Defaults to
+            Maximum battery SOC `-` allowing engine activation. Defaults to
             0.2.
         min_time_on_h : float, optional
-            Minimum time the engine must stay ON once started [h]. Note: in
+            Minimum time the engine must stay ON once started `h`. Note: in
             this class the elapsed time ``state.time - last_activation_time``
-            (in [s]) is compared directly against this parameter. Defaults to
+            (in `s`) is compared directly against this parameter. Defaults to
             1.0.
         """
         # Creiamo il nome del caricatore internamente
@@ -338,13 +338,13 @@ class ChargeControllerWithEngine(Controller):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
 
         Returns
         -------
         dict
             ``{engine_name: 1.0 | 0.0, battery_charger_name: net_balance
-            [kW]}``; the charger action is positive when charging.
+            `kW`}``; the charger action is positive when charging.
         """
         demand = abs(self.obs['demand'])      
         pv_power = abs(self.obs['PV_power'])
@@ -393,15 +393,15 @@ class BatteryControllerAware(Controller):
     charge/discharge reversals.
 
     The raw charger action is the net balance
-    ``PV_power + engine_power - demand`` [kW] (absolute values of the sensor
+    ``PV_power + engine_power - demand`` `kW` (absolute values of the sensor
     readings are used); positive means charging. The overridden
     :meth:`check_dynamic_limitations` blocks a switch from charge to discharge
     (or vice versa) until the current mode has lasted at least
     ``min_time_charge_h`` / ``min_time_discharge_h``; while blocked, the
-    charger action is set to 0.0 [kW].
+    charger action is set to 0.0 `kW`.
 
     The action returned by :meth:`get_action` is
-    ``{'<controlled_component>_charger': power [kW]}``, positive when
+    ``{'<controlled_component>_charger': power `kW`}``, positive when
     charging (power entering the battery).
     """
     def __init__(self, name: str, 
@@ -416,29 +416,29 @@ class BatteryControllerAware(Controller):
         Parameters
         ----------
         name : str
-            Name of the controller [-].
+            Name of the controller `-`.
         controlled_component : str
             Name of the controlled battery; its charger is assumed to be named
             ``'<controlled_component>_charger'``.
         soc_sensor : str
-            Name of the sensor reading the battery SOC [-], stored under the
+            Name of the sensor reading the battery SOC `-`, stored under the
             variable 'SOC'.
         demand_sensor : str
-            Name of the sensor reading the electricity demand [kW], stored
+            Name of the sensor reading the electricity demand `kW`, stored
             under the variable 'demand' (the absolute value is used).
         pv_sensor : str
-            Name of the sensor reading the PV power [kW], stored under the
+            Name of the sensor reading the PV power `kW`, stored under the
             variable 'PV_power' (the absolute value is used).
         engine_sensor : str
-            Name of the sensor reading the engine electric power [kW], stored
+            Name of the sensor reading the engine electric power `kW`, stored
             under the variable 'engine_power' (the absolute value is used).
         min_time_charge_h : float, optional
             Minimum duration of a charging phase before switching to discharge
-            [h], converted to [s] multiplying by 3600. Defaults to 0.0 (no
+            `h`, converted to `s` multiplying by 3600. Defaults to 0.0 (no
             limit).
         min_time_discharge_h : float, optional
             Minimum duration of a discharging phase before switching to charge
-            [h], converted to [s] multiplying by 3600. Defaults to 0.0 (no
+            `h`, converted to `s` multiplying by 3600. Defaults to 0.0 (no
             limit).
         """
         self.controlled_charger = f"{controlled_component}_charger"
@@ -467,7 +467,7 @@ class BatteryControllerAware(Controller):
         Returns
         -------
         dict
-            ``{'<controlled_component>_charger': net_balance [kW]}``,
+            ``{'<controlled_component>_charger': net_balance `kW`}``,
             positive when charging.
         """
         demand = abs(self.obs['demand'])
@@ -486,14 +486,14 @@ class BatteryControllerAware(Controller):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time_step`` in [s]).
+            Current simulation state (``state.time_step`` in `s`).
         action : dict
             Raw action dictionary.
 
         Returns
         -------
         dict
-            Action dictionary with the charger power possibly set to 0.0 [kW].
+            Action dictionary with the charger power possibly set to 0.0 `kW`.
         """
         proposed_power = action[self.controlled_charger]
         
@@ -533,13 +533,13 @@ class EngineOnOffController(Controller):
     """
     Hysteresis on/off controller for an engine fed by a biogas storage.
 
-    The engine is turned ON when the electricity demand [kW] is positive and
-    the biogas storage SOC [-] is at least ``biogas_soc_on_threshold``; once
+    The engine is turned ON when the electricity demand `kW` is positive and
+    the biogas storage SOC `-` is at least ``biogas_soc_on_threshold``; once
     running, it is turned OFF when the SOC falls to
     ``biogas_soc_off_threshold`` or below.
 
     The action returned by :meth:`get_action` is ``{engine_name: 1.0 | 0.0}``,
-    a dimensionless on/off command [-].
+    a dimensionless on/off command `-`.
     """
     def __init__(self, name: str, engine_name: str, demand_sensor: str, storage_sensor: str, 
                  biogas_soc_on_threshold: float = 0.80, biogas_soc_off_threshold: float = 0.20):
@@ -547,20 +547,20 @@ class EngineOnOffController(Controller):
         Parameters
         ----------
         name : str
-            Name of the controller [-].
+            Name of the controller `-`.
         engine_name : str
             Name of the controlled engine component.
         demand_sensor : str
-            Name of the sensor reading the electricity demand [kW], stored
+            Name of the sensor reading the electricity demand `kW`, stored
             under the variable 'demand' (the absolute value is used).
         storage_sensor : str
-            Name of the sensor reading the biogas storage SOC [-], stored
+            Name of the sensor reading the biogas storage SOC `-`, stored
             under the variable 'biogas_SOC'.
         biogas_soc_on_threshold : float, optional
-            Biogas SOC [-] at or above which the engine is started. Defaults
+            Biogas SOC `-` at or above which the engine is started. Defaults
             to 0.80.
         biogas_soc_off_threshold : float, optional
-            Biogas SOC [-] at or below which the running engine is stopped.
+            Biogas SOC `-` at or below which the running engine is stopped.
             Defaults to 0.20.
         """
         super().__init__(name=name,
@@ -579,7 +579,7 @@ class EngineOnOffController(Controller):
         Returns
         -------
         dict
-            ``{engine_name: 1.0 | 0.0}``, a dimensionless on/off command [-].
+            ``{engine_name: 1.0 | 0.0}``, a dimensionless on/off command `-`.
         """
         demand = abs(self.obs['demand'])
         biogas_soc = self.obs['biogas_SOC']
@@ -612,15 +612,15 @@ class BiogasEngineRuleBasedController(Controller):
     * When the SOC of the biogas storage is above a certain threshold, the engine is turned on to avoid methane emisssions
 
     The engine load is modulated between ``min_engine_load_factor`` and 1.0
-    (fractions of ``engine_p_el_design`` [-]) following the net deficit
-    ``total_demand - total_PV_power`` [kW], where the total demand also
-    includes the heat-pump electric demand ``hp_action * hp_p_el_design`` [kW]
+    (fractions of ``engine_p_el_design`` `-`) following the net deficit
+    ``total_demand - total_PV_power`` `kW`, where the total demand also
+    includes the heat-pump electric demand ``hp_action * hp_p_el_design`` `kW`
     read from ``state.control_actions``. Minimum ON/OFF times of the engine are
     enforced through the base class dynamic limitations.
 
     The action returned by :meth:`get_action` is a dictionary
-    ``{engine_name: load_factor [-] in [min_engine_load_factor, 1.0] or 0.0,
-    '<battery_name>_charger': net_balance [kW]}``; the charger action is
+    ``{engine_name: load_factor `-` in [min_engine_load_factor, 1.0] or 0.0,
+    '<battery_name>_charger': net_balance `kW`}``; the charger action is
     positive when charging (power entering the battery).
     """
     def __init__(self, name: str, 
@@ -646,57 +646,57 @@ class BiogasEngineRuleBasedController(Controller):
         Parameters
         ----------
         name : str
-            Name of the controller [-].
+            Name of the controller `-`.
         battery_name : str
             Name of the battery; its charger is assumed to be named
             ``'<battery_name>_charger'``.
         engine_name : str
             Name of the controlled engine component.
         battery_soc_sensor : str
-            Name of the sensor reading the battery SOC [-], stored under the
+            Name of the sensor reading the battery SOC `-`, stored under the
             variable 'battery_SOC'.
         biogas_soc_sensor : str
-            Name of the sensor reading the biogas storage SOC [-], stored
+            Name of the sensor reading the biogas storage SOC `-`, stored
             under the variable 'biogas_SOC'.
         electricity_demand_sensor : str
-            Name of the sensor reading the electricity demand [kW], stored
+            Name of the sensor reading the electricity demand `kW`, stored
             under the variable 'electricity_demand' (the absolute value is
             used).
         pv_power_sensors : dict of str to str
             Dictionary mapping a label to the name of a PV power sensor; each
-            sensor reads a power [kW] and is stored under the variable
+            sensor reads a power `kW` and is stored under the variable
             'PV_power_<label>' (absolute values are summed).
         net_power_activation : float
-            Minimum net power deficit [kW] required to start the engine.
+            Minimum net power deficit `kW` required to start the engine.
         engine_p_el_design : float
-            Design electric power of the engine [kW].
+            Design electric power of the engine `kW`.
         hp_component_name : str
             Name of the heat pump component whose current action is read from
             ``state.control_actions`` to estimate its electric demand.
         hp_p_el_design : float
-            Electric power absorbed by the heat pump at full load [kW].
+            Electric power absorbed by the heat pump at full load `kW`.
         min_battery_soc_activation : float, optional
-            Battery SOC [-] at or below which the engine is started. Defaults
+            Battery SOC `-` at or below which the engine is started. Defaults
             to 0.2.
         maximum_battery_soc : float, optional
-            Target battery SOC [-] used for the charging term of the modulated
+            Target battery SOC `-` used for the charging term of the modulated
             load. Defaults to 0.95.
         min_engine_load_factor : float, optional
-            Minimum engine load as a fraction of ``engine_p_el_design`` [-];
+            Minimum engine load as a fraction of ``engine_p_el_design`` `-`;
             also used as minimum load by the base class ON/OFF limitations.
             Defaults to 0.15.
         biogas_soc_on_threshold : float, optional
-            Biogas storage SOC [-] required to start the engine. Defaults to
+            Biogas storage SOC `-` required to start the engine. Defaults to
             0.8.
         biogas_soc_off_threshold : float, optional
-            Biogas storage SOC [-] at or below which the running engine is
+            Biogas storage SOC `-` at or below which the running engine is
             stopped. Defaults to 0.2.
         min_time_on_h : float, optional
             Minimum time the engine must stay ON before being turned OFF again
-            [h], converted to [s] multiplying by 3600. Defaults to 1.0.
+            `h`, converted to `s` multiplying by 3600. Defaults to 1.0.
         min_time_off_h : float, optional
             Minimum time the engine must stay OFF before being turned ON again
-            [h], converted to [s] multiplying by 3600. Defaults to 0.0.
+            `h`, converted to `s` multiplying by 3600. Defaults to 0.0.
         """
         self.battery_charger_name = f"{battery_name}_charger"
         sensors = {'electricity_demand': electricity_demand_sensor, 'battery_SOC': battery_soc_sensor, 'biogas_SOC': biogas_soc_sensor}
@@ -733,7 +733,7 @@ class BiogasEngineRuleBasedController(Controller):
         ----------
         ctx : InitContext
             Initialization context providing access to the environment; the
-            maximum charging/discharging powers [kW] of the battery charger
+            maximum charging/discharging powers `kW` of the battery charger
             are read from ``ctx.environment.components``.
         """
         super().initialize(ctx)
@@ -746,8 +746,8 @@ class BiogasEngineRuleBasedController(Controller):
         Calcola il fattore di carico parziale alfa compreso tra [min_engine_load_factor, 1.0]
 
         In English: compute the partial load factor alpha in
-        [min_engine_load_factor, 1.0] from the net deficit [kW] and the
-        battery SOC [-], adding a charging term proportional to the SOC error
+        [min_engine_load_factor, 1.0] from the net deficit `kW` and the
+        battery SOC `-`, adding a charging term proportional to the SOC error
         when the SOC is below the target.
         """
         # following the instantaneous net deficit
@@ -777,8 +777,8 @@ class BiogasEngineRuleBasedController(Controller):
         Returns
         -------
         dict
-            ``{engine_name: load_factor [-] or 0.0, battery_charger_name:
-            previous charger action [kW]}``.
+            ``{engine_name: load_factor `-` or 0.0, battery_charger_name:
+            previous charger action `kW`}``.
         """
         # read sensors and calculate net_deficit
         electricity_demand = abs(self.obs.get('electricity_demand', 0.0))
@@ -823,7 +823,7 @@ class BiogasEngineRuleBasedController(Controller):
         """
         Compute the final action: dynamic limitations are applied to the
         desired action, the engine state is updated, and the battery charger
-        action is set to the net power balance [kW] using the limited engine
+        action is set to the net power balance `kW` using the limited engine
         action.
 
         Parameters
@@ -836,8 +836,8 @@ class BiogasEngineRuleBasedController(Controller):
         Returns
         -------
         dict
-            ``{engine_name: load_factor [-] in [min_engine_load_factor, 1.0]
-            or 0.0, battery_charger_name: net_balance [kW]}``, the charger
+            ``{engine_name: load_factor `-` in [min_engine_load_factor, 1.0]
+            or 0.0, battery_charger_name: net_balance `kW`}``, the charger
             action being positive when charging. The dictionary is also stored
             in ``self.previous_action``.
         """
@@ -880,7 +880,7 @@ class ModulatingFlareController(Controller):
 
     The control law is ``action = min(1.0, max(0.0, Kp * (SOC - soc_activation)))``.
 
-    The action returned by :meth:`get_action` is ``{flare_name: opening [-]}``,
+    The action returned by :meth:`get_action` is ``{flare_name: opening `-`}``,
     a dimensionless valve opening in [0.0, 1.0].
     """
     def __init__(self, name: str, flare_name: str, biogas_soc_sensor: str, 
@@ -889,18 +889,18 @@ class ModulatingFlareController(Controller):
         Parameters
         ----------
         name : str
-            Name of the controller [-].
+            Name of the controller `-`.
         flare_name : str
             Name of the emergency flare component controlled by this
             controller.
         biogas_soc_sensor : str
-            Name of the sensor that reads the SOC [-] of the BiogasStorage,
+            Name of the sensor that reads the SOC `-` of the BiogasStorage,
             stored under the variable 'biogas_SOC'.
         soc_activation : float, optional
-            SOC threshold [-] above which the flare begins to open. Defaults
+            SOC threshold `-` above which the flare begins to open. Defaults
             to 0.98.
         Kp : float, optional
-            Proportional gain [-]. With Kp=50, a +2% error (i.e., SOC=1.00)
+            Proportional gain `-`. With Kp=50, a +2% error (i.e., SOC=1.00)
             opens the valve to 100% (1.0). Defaults to 50.0.
         """
         super().__init__(name=name,
@@ -917,7 +917,7 @@ class ModulatingFlareController(Controller):
         Returns
         -------
         dict
-            ``{flare_name: opening [-]}`` in [0.0, 1.0]; 0.0 when the SOC is at
+            ``{flare_name: opening `-`}`` in [0.0, 1.0]; 0.0 when the SOC is at
             or below ``soc_activation``.
         """
         soc = self.obs['biogas_SOC']

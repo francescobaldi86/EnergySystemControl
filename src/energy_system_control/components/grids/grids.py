@@ -21,7 +21,7 @@ class ElectricityGrid(Grid):
     balance of the node/bus it is connected to.
 
     The grid performs no computation in its step (inherited from Grid); the
-    'electricity' flow [kW] on its single port is set by the connected bus/balance.
+    'electricity' flow `kW` on its single port is set by the connected bus/balance.
     Sign convention (package convention: a flow is positive when it enters the
     component): on the grid port a positive flow is power fed INTO the grid
     (sold/exported to the grid), a negative flow is power drawn FROM the grid
@@ -39,11 +39,11 @@ class ElectricityGrid(Grid):
         name : str
             Name of the component.
         cost_of_electricity_purchased : float, optional
-            Unit cost of the electricity purchased (imported) from the grid [EUR/kWh].
+            Unit cost of the electricity purchased (imported) from the grid `EUR/kWh`.
             Defaults to 0.0.
         value_of_electricity_sold : float, optional
             Unit remuneration for the electricity sold (exported/feed-in) to the grid
-            [EUR/kWh]. Defaults to 0.0.
+            `EUR/kWh`. Defaults to 0.0.
         """
         super().__init__(name, 'electricity')
         self.cost_of_energy_purchased = cost_of_electricity_purchased
@@ -75,12 +75,12 @@ class ColdWaterGrid(Grid):
         ----------
         state : SimulationState
             Current simulation state; the port temperature is set to
-            state.environmental_data.temperature_cold_water [K].
+            state.environmental_data.temperature_cold_water `K`.
 
         Returns
         -------
         dict
-            {port_name: {'T': T_cold_water}} with T_cold_water in [K].
+            {port_name: {'T': T_cold_water}} with T_cold_water in `K`.
         """
         T_cold_water = state.environmental_data.temperature_cold_water
         self.ports[self.port_name].T = T_cold_water
@@ -116,8 +116,8 @@ class GasGrid(Grid):
         Set the gas properties on the grid's fuel port.
 
         The port temperature is taken from
-        state.environmental_data.temperature_cold_water [K]; LHV and density are set
-        to the fixed values 47000 [kJ/kg] and 0.7 [kg/m3].
+        state.environmental_data.temperature_cold_water `K`; LHV and density are set
+        to the fixed values 47000 `kJ/kg` and 0.7 `kg/m3`.
 
         Parameters
         ----------
@@ -127,7 +127,7 @@ class GasGrid(Grid):
         Returns
         -------
         dict
-            {port_name: {'T': T_gas [K], 'LHV': LHV [kJ/kg], 'density': density [kg/m3]}}.
+            {port_name: {'T': T_gas `K`, 'LHV': LHV `kJ/kg`, 'density': density `kg/m3`}}.
         """
         T_gas = state.environmental_data.temperature_cold_water
         self.ports[self.port_name].T = T_gas

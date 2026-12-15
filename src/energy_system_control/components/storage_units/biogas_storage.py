@@ -19,15 +19,15 @@ class BiogasStorage(StorageUnit):
 
     Ports (all of type 'biogas'): '<name>_input' (gas entering from the digester),
     '<name>_output' (gas to the engine/boiler) and '<name>_flare_output' (excess gas
-    flared). Sign convention: on the input port a positive 'mass' flow [kg/s] is gas
+    flared). Sign convention: on the input port a positive 'mass' flow `kg/s` is gas
     entering the storage; on the output/flare ports the withdrawn gas appears as a
-    negative 'chemical_energy' flow [kW], converted to a mass flow via the current
-    biogas LHV [kJ/kg].
+    negative 'chemical_energy' flow `kW`, converted to a mass flow via the current
+    biogas LHV `kJ/kg`.
 
-    The gas mixture properties (density [kg/m3], LHV [kJ/kg], methane fraction [-])
+    The gas mixture properties (density `kg/m3`, LHV `kJ/kg`, methane fraction `-`)
     are computed from the current CH4/CO2 composition using the METHANE and
-    CARBON_DIOXIDE constants (rho [kg/m3], MW [kg/kmol], LHV [kJ/kg]). The state of
-    charge is SOC = stored gas volume / capacity [-].
+    CARBON_DIOXIDE constants (rho `kg/m3`, MW [kg/kmol], LHV `kJ/kg`). The state of
+    charge is SOC = stored gas volume / capacity `-`.
     """
 
     def __init__(self, name: str, capacity: float, initial_soc: float = 0.0, initial_methane_fraction: float = 0.5):
@@ -40,9 +40,9 @@ class BiogasStorage(StorageUnit):
         name : str
             Name of the component.
         capacity : float
-            Volumetric capacity of the storage [m3]. Must be positive.
+            Volumetric capacity of the storage `m3`. Must be positive.
         initial_soc : float, optional
-            Initial state of charge [-], i.e. fraction of the volumetric capacity filled
+            Initial state of charge `-`, i.e. fraction of the volumetric capacity filled
             with gas at simulation start (SOC = stored volume / capacity). Must be
             between 0 and 1. Defaults to 0.0.
         initial_methane_fraction : float, optional
@@ -105,7 +105,7 @@ class BiogasStorage(StorageUnit):
 
     @property
     def total_mass(self) -> float:
-        """Total mass of gas stored in the storage (CH4 + CO2) [kg]."""
+        """Total mass of gas stored in the storage (CH4 + CO2) `kg`."""
         return self.ch4_mass + self.co2_mass
 
     @property
@@ -127,7 +127,7 @@ class BiogasStorage(StorageUnit):
 
     @property
     def biogas_density(self) -> float:
-        """Density of the stored biogas mixture [kg/m3]."""
+        """Density of the stored biogas mixture `kg/m3`."""
         if self.total_mass <= 0:
             return (0.5 * METHANE.rho + 0.5 * CARBON_DIOXIDE.rho)
         x_ch4 = self.methane_fraction
@@ -136,12 +136,12 @@ class BiogasStorage(StorageUnit):
 
     @property
     def biogas_LHV(self) -> float:
-        """Lower heating value of the stored biogas [kJ/kg]."""
+        """Lower heating value of the stored biogas `kJ/kg`."""
         return (self.methane_mass_fraction * METHANE.LHV)
 
     @property
     def volume_m3(self) -> float:
-        """Volume occupied by the stored gas at the current density [m3]."""
+        """Volume occupied by the stored gas at the current density `m3`."""
         density = self.biogas_density
         if density <= 0:
             return 0.0
@@ -187,7 +187,7 @@ class BiogasStorage(StorageUnit):
         -------
         dict
             For each of the output and flare ports:
-            {port_name: {'methane_fraction': [-], 'LHV': [kJ/kg], 'density': [kg/m3]}}.
+            {port_name: {'methane_fraction': `-`, 'LHV': `kJ/kg`, 'density': `kg/m3`}}.
         """
         self._update_output_port()
         output = {}
@@ -202,7 +202,7 @@ class BiogasStorage(StorageUnit):
         return output
 
     def _update_soc(self):
-        """Update SOC as the stored gas volume divided by the capacity, clipped to [0, 1] [-]."""
+        """Update SOC as the stored gas volume divided by the capacity, clipped to [0, 1] `-`."""
         if self.capacity <= 0:
             self.SOC = 0.0
             return
@@ -215,18 +215,18 @@ class BiogasStorage(StorageUnit):
         """
         Advance the CH4/CO2 mass balances by one time step.
 
-        With dt = state.time_step [s]: gas enters through the input port (positive
-        'mass' flow [kg/s], composition given by the port's methane_fraction [-]) and
+        With dt = state.time_step `s`: gas enters through the input port (positive
+        'mass' flow `kg/s`, composition given by the port's methane_fraction `-`) and
         leaves through the output and flare ports, where the withdrawal is specified as
-        a chemical power (negative 'chemical_energy' flow [kW]) converted to a mass
-        flow [kg/s] via the current biogas LHV [kJ/kg]. The outlet mass is capped so
+        a chemical power (negative 'chemical_energy' flow `kW`) converted to a mass
+        flow `kg/s` via the current biogas LHV `kJ/kg`. The outlet mass is capped so
         the stored mass cannot become negative. SOC is updated at the end as the
-        stored volume / capacity [-].
+        stored volume / capacity `-`.
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state; `state.time_step` is the time step [s].
+            Current simulation state; `state.time_step` is the time step `s`.
         action : optional
             Not used.
 

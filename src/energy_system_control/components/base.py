@@ -47,9 +47,9 @@ class Component:
     Attributes
     ----------
     name : str
-        Name of the component [-]; prefix of all its full port names.
+        Name of the component `-`; prefix of all its full port names.
     time_step : float
-        Simulation time step [s].
+        Simulation time step `s`.
     registry : dict
         Class-level mapping of subclass name to subclass.
     ports_info : Dict[str, str]
@@ -70,7 +70,7 @@ class Component:
         Parameters
         ----------
         name : str
-            Name of the component [-]. Used as the prefix of every full
+            Name of the component `-`. Used as the prefix of every full
             port name ('<name>_<role>') and as the component key in the
             environment.
         ports_info : Dict[str, str]
@@ -177,7 +177,7 @@ class Component:
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (time in [s], environmental data).
+            Current simulation state (time in `s`, environmental data).
 
         Returns
         -------
@@ -207,8 +207,8 @@ class Component:
         ----------
         ctx : InitContext
             Initialization context providing the environment, the
-            SimulationState (whose ``time_step`` is in [s] and is converted
-            to [h] dividing by 3600), and optional rng, logger and config.
+            SimulationState (whose ``time_step`` is in `s` and is converted
+            to `h` dividing by 3600), and optional rng, logger and config.
         """
         if callable(getattr(self, 'resample_data', None)):
             state = ctx.state
@@ -283,10 +283,11 @@ class Bus(Component):
         state : SimulationState
             Current simulation state (unused by the balance itself).
         
-        Returns:
-            tuple: (is_solved, updated_ports)
-                - is_solved (bool): True if balance is complete, False if more than one port is missing
-                - updated_ports (list): Names of ports whose flow was updated by this method
+        Returns
+        -------
+        tuple : (is_solved, updated_ports)
+            - is_solved (bool): True if balance is complete, False if more than one port is missing
+            - updated_ports (list): Names of ports whose flow was updated by this method
 
         Raises
         ------
@@ -354,7 +355,7 @@ class Grid(Component):
     Attributes
     ----------
     utility_type : str
-        Port type of the utility connection [-].
+        Port type of the utility connection `-`.
     port_name : str
         Full name of the single grid port.
     """
@@ -365,12 +366,12 @@ class Grid(Component):
         Parameters
         ----------
         name : str
-            Name of the grid [-]; the port is named
+            Name of the grid `-`; the port is named
             '<name>_<utility_type>_port'.
         utility_type : str
             Port type of the utility connection, one of the types accepted
             by Port.create_port_of_type ('heat', 'fluid', 'electricity',
-            'fuel', 'biogas') [-]. It is also used as the layer name of the
+            'fuel', 'biogas') `-`. It is also used as the layer name of the
             port flows.
         """
         self.utility_type = utility_type
@@ -386,7 +387,7 @@ class Grid(Component):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (time fields in [s]).
+            Current simulation state (time fields in `s`).
         action
             Control action addressed to the grid (unused).
         """
@@ -396,18 +397,18 @@ class Grid(Component):
 class StorageUnit(Component):
     """Generic storage unit.
 
-    Stores energy and tracks a state of charge SOC [-] (typically bounded
+    Stores energy and tracks a state of charge SOC `-` (typically bounded
     in [0, 1]) against a maximum capacity. Internally the capacity is kept
-    in [kJ] (subclasses convert from the user-facing [kWh] multiplying by
+    in `kJ` (subclasses convert from the user-facing `kWh` multiplying by
     3600). Subclasses must implement step(), calculate_losses() and
     check_storage_state().
 
     Attributes
     ----------
     max_capacity : float
-        Maximum storable energy [kJ].
+        Maximum storable energy `kJ`.
     SOC : float
-        State of charge [-], fraction of max_capacity.
+        State of charge `-`, fraction of max_capacity.
     """
     max_capacity: float
     SOC: float
@@ -418,7 +419,7 @@ class StorageUnit(Component):
         Parameters
         ----------
         name : str
-            Name of the component [-]; prefix of all its full port names.
+            Name of the component `-`; prefix of all its full port names.
         ports_info : dict
             Mapping of full port name to port type, as in Component.
         """
@@ -428,13 +429,13 @@ class StorageUnit(Component):
         """Advance the storage by one time step; must be implemented by subclasses.
 
         Storage doesn't actively add Q (unless charged/discharged), but
-        subclasses implement the SOC update from the port flow [kW] over
-        the time step [s], plus any losses.
+        subclasses implement the SOC update from the port flow `kW` over
+        the time step `s`, plus any losses.
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (time fields in [s]).
+            Current simulation state (time fields in `s`).
         action
             Control action addressed to the storage (used by subclasses).
 
@@ -477,7 +478,7 @@ class StorageUnit(Component):
         ----------
         state : SimulationState
             Object passed by the caller; only used here to reset
-            ``self.SOC = self.SOC_0`` (initial SOC [-], defined by subclasses).
+            ``self.SOC = self.SOC_0`` (initial SOC `-`, defined by subclasses).
         """
         self.SOC = self.SOC_0
 
@@ -528,8 +529,8 @@ class TimeSeriesData:
 
     resample() converts the raw series onto the simulation time grid and
     stores the result in ``data``, applying the unit conversion associated
-    with ``var_type`` (power converted to [kW], energy to average power
-    [kW] over the time step).
+    with ``var_type`` (power converted to `kW`, energy to average power
+    `kW` over the time step).
 
     Parameters
     ----------
@@ -537,15 +538,15 @@ class TimeSeriesData:
         Raw time series with a DatetimeIndex (if None, resample() raises
         ValueError).
     var_type : {'energy', 'power', 'volume', 'mass', 'temperature'}
-        Kind of variable [-]: 'energy' is the energy exchanged within each
+        Kind of variable `-`: 'energy' is the energy exchanged within each
         time interval, 'power' an instantaneous power, 'volume'/'mass' an
         amount, 'temperature' an intensive state.
     var_unit : {'Wh', 'kWh', 'MWh', 'W', 'kW', 'MW', 'l', 'm3', 'kg', 'C', 'K'}
-        Unit of the raw values [-]: energy in Wh/kWh/MWh, power in W/kW/MW,
+        Unit of the raw values `-`: energy in Wh/kWh/MWh, power in W/kW/MW,
         volume in l or m3, mass in kg, temperature in °C ('C') or K.
     time_alignment : TimeAlignment
         How the raw timestamps are interpreted: 'datetime', 'yearly' or
-        'daily' [-].
+        'daily' `-`.
     data : np.ndarray | None, optional
         Resampled values on the simulation time grid; None until resample()
         is called. Defaults to None.
@@ -570,10 +571,10 @@ class TimeSeriesData:
         """Resample the raw series onto the simulation time grid; stores the result in self.data.
 
         Conversions applied by var_type:
-        - 'power': resampled as an intensive variable and converted to [kW]
+        - 'power': resampled as an intensive variable and converted to `kW`
           (units not starting with 'k', i.e. W and MW, are scaled by 1e-3).
         - 'energy': resampled as an extensive variable and converted to the
-          average power over each time step [kW] via
+          average power over each time step `kW` via
           data * (1 / time_step_h) * energy_to_power_converter[var_unit].
         - 'temperature': resampled with interpolation as an intensive variable.
         - 'volume', 'mass': resampled as extensive variables, kept in their
@@ -582,10 +583,10 @@ class TimeSeriesData:
         Parameters
         ----------
         time_step_h : float
-            Simulation time step [h]; converted to seconds (multiplied by
+            Simulation time step `h`; converted to seconds (multiplied by
             3600) to build the target resampling frequency.
         simulation_end_h : float
-            Simulation duration [h]; if longer than the raw data, the series
+            Simulation duration `h`; if longer than the raw data, the series
             is repeated as necessary.
         simulation_start_datetime : datetime, optional
             Start timestamp of the simulation, used when time_alignment is

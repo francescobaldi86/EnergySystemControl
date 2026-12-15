@@ -33,23 +33,23 @@ class Battery(CompositeComponent):
     exposed through the main electricity port) internally connected to a
     battery pack (BatteryPack or LithiumIonBatteryPack, chosen via
     ``battery_type``). The controller-facing action is an electric power
-    request [kW]: a positive action charges the battery, a negative action
+    request `kW`: a positive action charges the battery, a negative action
     discharges it. The charger saturates the request at the maximum
-    charge/discharge power (capacity [kWh] times C-rate/E-rate) and applies
-    the charge/discharge efficiencies [-].
+    charge/discharge power (capacity `kWh` times C-rate/E-rate) and applies
+    the charge/discharge efficiencies `-`.
 
     Sign convention: a flow is positive when it enters the component and
     negative when it leaves it, so charging corresponds to a positive flow
     at the main port and discharging to a negative one.
 
-    The state of charge SOC [-] is tracked by the internal battery pack,
-    which stores the capacity internally as energy in [kJ]
-    (capacity [kWh] * 3600). SOC changes with the energy flowing through
-    the pack port over the time step (time_step in [s]) minus the
+    The state of charge SOC `-` is tracked by the internal battery pack,
+    which stores the capacity internally as energy in `kJ`
+    (capacity `kWh` * 3600). SOC changes with the energy flowing through
+    the pack port over the time step (time_step in `s`) minus the
     self-discharge losses; the pack raises an error if SOC leaves the [0, 1]
     range.
 
-    Ports (all on the 'electricity' layer, flows in [kW]):
+    Ports (all on the 'electricity' layer, flows in `kW`):
     - main_connection_port_name = '<name>_electricity_port': external port;
       positive flow charges the battery, negative flow discharges it.
     - charger_port_name = '<name>_charger_port' and
@@ -83,21 +83,21 @@ class Battery(CompositeComponent):
         name : str
             Name of the component. Used as prefix for the port names.
         capacity : float
-            Design maximum energy capacity [kWh] of the battery. Internally converted to energy in [kJ] (multiplied by 3600) in the battery pack.
+            Design maximum energy capacity `kWh` of the battery. Internally converted to energy in `kJ` (multiplied by 3600) in the battery pack.
         battery_type : str, optional
             Key of BATTERY_REGISTRY selecting the battery pack class: 'base' for BatteryPack, 'lithium ion' for LithiumIonBatteryPack. Defaults to 'base'.
         crate : float, optional
-            C-rate [-] of the battery. Sets the maximum charging power [kW] as capacity [kWh] * crate (if crate = 1, P_charge_max [kW] = E_max [kWh]). Defaults to 1.0.
+            C-rate `-` of the battery. Sets the maximum charging power `kW` as capacity `kWh` * crate (if crate = 1, P_charge_max `kW` = E_max `kWh`). Defaults to 1.0.
         erate : float, optional
-            E-rate [-] of the battery. Sets the maximum discharging power [kW] as capacity [kWh] * erate (if erate = 1, P_discharge_max [kW] = E_max [kWh]). Defaults to 1.0.
+            E-rate `-` of the battery. Sets the maximum discharging power `kW` as capacity `kWh` * erate (if erate = 1, P_discharge_max `kW` = E_max `kWh`). Defaults to 1.0.
         efficiency_charge : float, optional
-            Efficiency [-] of the charging process, i.e. the fraction of the power drawn at the main port that is stored in the pack. Defaults to 0.92.
+            Efficiency `-` of the charging process, i.e. the fraction of the power drawn at the main port that is stored in the pack. Defaults to 0.92.
         efficiency_discharge : float, optional
-            Efficiency [-] of the discharging process, i.e. the fraction of the stored power that is released at the main port. Defaults to 0.94.
+            Efficiency `-` of the discharging process, i.e. the fraction of the stored power that is released at the main port. Defaults to 0.94.
         SOC_0 : float, optional
-            Battery state of charge [-] at simulation start (0 = empty, 1 = full). Defaults to 0.5.
+            Battery state of charge `-` at simulation start (0 = empty, 1 = full). Defaults to 0.5.
         self_discharge_rate : float, optional
-            Battery self-discharge rate [-/h], i.e. the fraction of the current charge lost per hour. Defaults to 0.0 (no self-discharge).
+            Battery self-discharge rate `-/h`, i.e. the fraction of the current charge lost per hour. Defaults to 0.0 (no self-discharge).
         """
         super().__init__(name, {})
         self.crate = crate
@@ -140,7 +140,7 @@ class Battery(CompositeComponent):
 
     @property
     def SOC(self):
-        """State of charge [-] of the internal battery pack (0 = empty, 1 = full)."""
+        """State of charge `-` of the internal battery pack (0 = empty, 1 = full)."""
         return self.battery_pack.SOC
     
 
@@ -152,8 +152,8 @@ class LithiumIonBattery(Battery):
     The lithium-ion pack defines its own SOC_min/SOC_max bounds, and the
     BatteryCharger linearly derates the maximum charge/discharge power when
     the SOC approaches those limits. In addition, the charger step is
-    wrapped so that any discharge request (action < 0 [kW]) is clamped to
-    0.0 [kW] when the SOC is at or below this class's SOC_min.
+    wrapped so that any discharge request (action < 0 `kW`) is clamped to
+    0.0 `kW` when the SOC is at or below this class's SOC_min.
     """
 
     def __init__(self, SOC_min: float = 0.1, **kwargs):
@@ -161,9 +161,9 @@ class LithiumIonBattery(Battery):
         Parameters
         ----------
         SOC_min : float, optional
-            Minimum state of charge [-] below which no discharge is allowed; discharge actions are set to 0.0 [kW]. Defaults to 0.1.
+            Minimum state of charge `-` below which no discharge is allowed; discharge actions are set to 0.0 `kW`. Defaults to 0.1.
         **kwargs
-            Forwarded to Battery.__init__ (name, capacity [kWh], crate [-], erate [-], efficiency_charge [-], efficiency_discharge [-], SOC_0 [-], self_discharge_rate [-/h]); battery_type is forced to 'lithium ion'.
+            Forwarded to Battery.__init__ (name, capacity `kWh`, crate `-`, erate `-`, efficiency_charge `-`, efficiency_discharge `-`, SOC_0 `-`, self_discharge_rate `-/h`); battery_type is forced to 'lithium ion'.
         """
         # we initialize the mother class creating self.charger and self.battery_pack with the lithium ion type
         super().__init__(**kwargs, battery_type='lithium ion')
@@ -193,16 +193,16 @@ class LeadAcidBattery(Battery):
     """
     Model of a VRLA GEL deep-cycle lead-acid battery (e.g., Victron BAT412126101), based on the generic Battery composite with a standard BatteryPack (battery_type = 'base').
 
-    The capacity [kWh] is also stored in the attribute battery_capacity. The
+    The capacity `kWh` is also stored in the attribute battery_capacity. The
     charger step is wrapped to enforce, on top of the base Battery behaviour:
-    - overcharge prevention: the charge action [kW] is limited so that the
+    - overcharge prevention: the charge action `kW` is limited so that the
       SOC cannot exceed 1.0 within the current time step;
-    - deep-discharge cut-off: the discharge action is set to 0.0 [kW] when
+    - deep-discharge cut-off: the discharge action is set to 0.0 `kW` when
       SOC <= SOC_min;
     - linear derating: for SOC between SOC_min and SOC_derate, the maximum
       discharge power is linearly reduced from its rated value down to 0 at
       SOC_min. The rated maximum discharging power of the charger is
-      hard-coded to 0.636 [kW].
+      hard-coded to 0.636 `kW`.
     """
 
     def __init__(self, SOC_min: float = 0.3, SOC_derate: float = 0.6, **kwargs):
@@ -212,11 +212,11 @@ class LeadAcidBattery(Battery):
         Parameters
         ----------
         SOC_min : float, optional
-            Minimum state of charge [-] below which the battery stops providing power (depth-of-discharge limit); discharge actions are set to 0.0 [kW]. Defaults to 0.3.
+            Minimum state of charge `-` below which the battery stops providing power (depth-of-discharge limit); discharge actions are set to 0.0 `kW`. Defaults to 0.3.
         SOC_derate : float, optional
-            State of charge [-] threshold below which the maximum discharge power starts to linearly derate towards 0 at SOC_min. Defaults to 0.6.
+            State of charge `-` threshold below which the maximum discharge power starts to linearly derate towards 0 at SOC_min. Defaults to 0.6.
         **kwargs
-            Forwarded to Battery.__init__ (name, capacity [kWh], crate [-], erate [-], efficiency_charge [-], efficiency_discharge [-], SOC_0 [-], self_discharge_rate [-/h]). If only crate is given, erate is set equal to crate. Defaults applied here unless overridden: efficiency_charge = 0.85 [-], efficiency_discharge = 0.95 [-], self_discharge_rate = 0.0000277 [-/h] (< 2 % per month at 20 °C, converted to an hourly basis); battery_type is forced to 'base'.
+            Forwarded to Battery.__init__ (name, capacity `kWh`, crate `-`, erate `-`, efficiency_charge `-`, efficiency_discharge `-`, SOC_0 `-`, self_discharge_rate `-/h`). If only crate is given, erate is set equal to crate. Defaults applied here unless overridden: efficiency_charge = 0.85 `-`, efficiency_discharge = 0.95 `-`, self_discharge_rate = 0.0000277 `-/h` (< 2 % per month at 20 °C, converted to an hourly basis); battery_type is forced to 'base'.
         """
         # Set typical physical parameters for GEL VRLA batteries
         kwargs.setdefault('efficiency_charge', 0.85)

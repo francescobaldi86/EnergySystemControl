@@ -15,7 +15,7 @@ select a new action, and can enforce optional minimum switching times.
 - :class:`DoubleDeepQLearningController` -- Double DQN controller (requires PyTorch).
 
 Observation and prediction values use the internal units of the package
-(temperatures [K], powers [kW]); simulation times are in [s]. The ``sensors`` and
+(temperatures `K`, powers `kW`); simulation times are in `s`. The ``sensors`` and
 ``predictors`` dicts map a *variable name* (used as key in ``obs`` /
 ``predictions``, in the state-discretizer config, in the valid-states function
 and in the bias function) to the name of the sensor / predictor in the
@@ -55,8 +55,8 @@ class ValidStatesFunction():
             whose value is compared against the interval bounds.
         config_info : Dict[Tuple, Dict]
             Mapping of ``(lower, upper]`` bounds of the observed value -- in the unit
-            of that observation, e.g. [K] for a temperature -- to a dict
-            ``{component_name: [valid action values]}`` [-]. An interval matches when
+            of that observation, e.g. `K` for a temperature -- to a dict
+            ``{component_name: [valid action values]}`` `-`. An interval matches when
             ``lower < value <= upper``.
 
         Raises
@@ -82,7 +82,7 @@ class ValidStatesFunction():
         ----------
         obs : dict
             Current observations in internal units; ``obs[self.control_variable]``
-            (e.g. a temperature in [K]) selects the interval.
+            (e.g. a temperature in `K`) selects the interval.
 
         Returns
         -------
@@ -121,7 +121,7 @@ class RLController(Controller):
     the sensor / predictor in the environment; the variable name is the key used in
     ``self.obs`` / ``self.predictions`` and in the configs of the state discretizer,
     the valid-states function and the exploration policy's bias function.
-    Observation values use internal units (temperatures [K], powers [kW]).
+    Observation values use internal units (temperatures `K`, powers `kW`).
     """
 
     def __init__(
@@ -170,7 +170,7 @@ class RLController(Controller):
             Mapping of prediction variable name to predictor name; the predictions are
             appended to the state given to the agent. Defaults to {}.
         prediction_horizon : int, optional
-            Prediction horizon [-], stored as ``self.horizon``. Defaults to 1.
+            Prediction horizon `-`, stored as ``self.horizon``. Defaults to 1.
         """
 
         super().__init__(name, controlled_components, sensors, predictors=predictors)
@@ -209,7 +209,7 @@ class RLController(Controller):
         -------
         list of float
             ``list(self.obs.values()) + list(self.predictions.values())``, in internal
-            units (temperatures [K], powers [kW]).
+            units (temperatures `K`, powers `kW`).
         """
 
         # Transforms the state and prediction in a numpy array or similar structure that can be fed to the agent
@@ -224,16 +224,16 @@ class RLController(Controller):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
         RL_state
             State representation fed to the agent (discrete tuple or continuous vector).
         reward : float
-            Reward computed for the current step [-].
+            Reward computed for the current step `-`.
 
         Returns
         -------
         idx : int
-            Index of the selected action in the agent's action space [-].
+            Index of the selected action in the agent's action space `-`.
         action : dict
             The selected action ``{component: value}``.
         """
@@ -327,7 +327,7 @@ class RLControllerTabular(RLController):
             Mapping of prediction variable name to predictor name; the variable names
             must match the keys of the ``state_discretizer`` config.
         actions : Dict[str, List[Any]]
-            Mapping of component name to the list of allowed action values [-]; its
+            Mapping of component name to the list of allowed action values `-`; its
             keys define the controlled components.
         reward_function : RewardFunction or dict
             Reward function instance or config dict (see
@@ -341,20 +341,20 @@ class RLControllerTabular(RLController):
         state_discretizer : StateDiscretizer or dict
             Discretizer instance, or config dict mapping variable name to
             ``{"min": ..., "max": ..., "bins": ..., "temporal": optional}``; min/max
-            are in the unit of the variable ([K], [kW], [-]).
+            are in the unit of the variable (`K`, `kW`, `-`).
         include_hour_of_day : bool, optional
-            If True, add sin/cos of the hour of day (dimensionless [-], computed from
-            ``state.time`` [s]) to the discretized state. Defaults to False.
+            If True, add sin/cos of the hour of day (dimensionless `-`, computed from
+            ``state.time`` `s`) to the discretized state. Defaults to False.
         include_day_of_the_year : bool, optional
-            If True, add sin/cos of the day of the year [-] to the discretized state.
+            If True, add sin/cos of the day of the year `-` to the discretized state.
             Defaults to False.
         minimum_time_between_state_switches_h : Dict[str, float], optional
-            Minimum time between two action switches of each component [h], converted
+            Minimum time between two action switches of each component `h`, converted
             internally to seconds (multiplied by 3600). If None, no constraint is
             applied. Defaults to None.
         include_time_between_state_switches : bool, optional
             If True (and minimum switching times are set), add the time since the last
-            switch [s] and the current mode [-] of each constrained component to the
+            switch `s` and the current mode `-` of each constrained component to the
             discretized state. Defaults to False.
         keep_track_of_visited_states : bool, optional
             If True, activate the agent's visited-state counter. Defaults to False.
@@ -403,15 +403,15 @@ class RLControllerTabular(RLController):
     def preprocess_state(self, state: SimulationState):
         """Build the discrete RL state tuple.
 
-        Adds the optional time features (time since last switch [s] and current mode
-        [-] per constrained component, sin/cos of the hour of day and of the day of
-        the year [-]) to ``self.obs``, then applies the ``state_discretizer`` to
+        Adds the optional time features (time since last switch `s` and current mode
+        `-` per constrained component, sin/cos of the hour of day and of the day of
+        the year `-`) to ``self.obs``, then applies the ``state_discretizer`` to
         ``obs`` and ``predictions``.
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
 
         Returns
         -------
@@ -439,7 +439,7 @@ class RLControllerTabular(RLController):
         action : dict
             The action just selected, ``{component: value}``.
         current_time : float
-            Current simulation time [s].
+            Current simulation time `s`.
         """
 
         if self.minimum_time_between_state_switches is not None:
@@ -454,7 +454,7 @@ class RLControllerTabular(RLController):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
         valid_actions : dict
             Currently valid actions, ``{component: [values]}``.
 
@@ -462,7 +462,7 @@ class RLControllerTabular(RLController):
         -------
         dict
             ``valid_actions`` with the constrained components limited to their current
-            mode while ``time_since_last_switch < minimum_time_between_state_switches`` [s].
+            mode while ``time_since_last_switch < minimum_time_between_state_switches`` `s`.
         """
 
         if self.minimum_time_between_state_switches is not None:
@@ -479,7 +479,7 @@ class RLControllerTabular(RLController):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
 
         Returns
         -------
@@ -505,14 +505,14 @@ class RLControllerTabular(RLController):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
         RL_state : tuple
             Discretized state at the current step.
 
         Returns
         -------
         idx : int
-            Index of the selected action in the agent's action space [-].
+            Index of the selected action in the agent's action space `-`.
         action : dict
             The selected action ``{component: value}``.
         """
@@ -557,13 +557,13 @@ class QLearningController(RLControllerTabular):
             Mapping of observation variable name to sensor name; the names must match
             the keys of the ``state_discretizer`` config.
         actions : Dict[str, List[Any]]
-            Mapping of component name to the list of allowed action values [-]; the
+            Mapping of component name to the list of allowed action values `-`; the
             keys define the controlled components.
         reward_function : RewardFunction or dict
             Reward function instance or config dict (see :meth:`RewardFunction.make_reward`).
         state_discretizer : StateDiscretizer or dict
             Discretizer instance, or config dict ``{variable: {"min", "max", "bins",
-            "temporal"?}}``; min/max are in the unit of the variable ([K], [kW], [-]).
+            "temporal"?}}``; min/max are in the unit of the variable (`K`, `kW`, `-`).
         exploration_policy : ExplorationPolicy or dict, optional
             Policy instance or config dict ``{'type': 'epsilon-greedy', 'config info': {...}}``.
             Note: the default ``{}`` has no ``'type'`` key and is rejected by
@@ -573,18 +573,18 @@ class QLearningController(RLControllerTabular):
             Instance or config dict ``{'control variable': str, 'config info': ...}``;
             if empty/None, all actions are valid. Defaults to {}.
         include_hour_of_day : bool, optional
-            Add sin/cos of the hour of day to the state [-]. Defaults to False.
+            Add sin/cos of the hour of day to the state `-`. Defaults to False.
         include_day_of_the_year : bool, optional
-            Add sin/cos of the day of the year to the state [-]. Defaults to False.
+            Add sin/cos of the day of the year to the state `-`. Defaults to False.
         include_time_between_state_switches : bool, optional
-            Add the time since the last switch [s] and the current mode [-] per
+            Add the time since the last switch `s` and the current mode `-` per
             constrained component to the state. Defaults to False.
         agent_config_info : Dict, optional
-            Keyword arguments for :class:`QLearningAgent`, e.g. ``'epsilon'`` [-],
-            ``'decay'`` [h] or None, ``'alpha'`` [-], ``'gamma'`` [-], ``'min_epsilon'`` [-].
+            Keyword arguments for :class:`QLearningAgent`, e.g. ``'epsilon'`` `-`,
+            ``'decay'`` `h` or None, ``'alpha'`` `-`, ``'gamma'`` `-`, ``'min_epsilon'`` `-`.
             Defaults to {} (the agent defaults are used).
         minimum_time_between_state_switches_h : Dict[str, float], optional
-            Minimum time between action switches per component [h], converted to [s]
+            Minimum time between action switches per component `h`, converted to `s`
             internally (multiplied by 3600). Defaults to None.
         predictors : Dict[str, str], optional
             Mapping of prediction variable name to predictor name. Defaults to {}.
@@ -616,16 +616,16 @@ class QLearningController(RLControllerTabular):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
         RL_state : tuple
             Discretized state at the current step.
         reward : float
-            Reward computed for the current step [-].
+            Reward computed for the current step `-`.
 
         Returns
         -------
         idx : int
-            Index of the selected action in the agent's action space [-].
+            Index of the selected action in the agent's action space `-`.
         action : dict
             The selected action ``{component: value}``.
         """
@@ -678,20 +678,20 @@ class SARSAController(RLControllerTabular):
         predictors : Dict[str, str]
             Mapping of prediction variable name to predictor name.
         actions : Dict[str, List[Any]]
-            Mapping of component name to the list of allowed action values [-].
+            Mapping of component name to the list of allowed action values `-`.
         reward_function : RewardFunction
             The reward function.
         state_discretizer : StateDiscretizer
             The state discretizer.
         include_hour_of_day : bool, optional
-            Add sin/cos of the hour of day to the state [-]. Defaults to False.
+            Add sin/cos of the hour of day to the state `-`. Defaults to False.
         include_day_of_the_year : bool, optional
-            Add sin/cos of the day of the year to the state [-]. Defaults to False.
+            Add sin/cos of the day of the year to the state `-`. Defaults to False.
         include_time_between_state_switches : bool, optional
-            Add the time since the last switch [s] and the current mode [-] per
+            Add the time since the last switch `s` and the current mode `-` per
             constrained component to the state. Defaults to False.
         minimum_time_between_state_switches_h : Dict[str, float], optional
-            Minimum time between action switches per component [h], converted to [s]
+            Minimum time between action switches per component `h`, converted to `s`
             internally. Defaults to None.
         keep_track_of_visited_states : bool, optional
             Activate the visited-state counter. Defaults to False.
@@ -725,16 +725,16 @@ class SARSAController(RLControllerTabular):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
         RL_state : tuple
             Discretized state at the current step.
         reward : float
-            Reward computed for the current step [-].
+            Reward computed for the current step `-`.
 
         Returns
         -------
         idx : int
-            Index of the selected action in the agent's action space [-].
+            Index of the selected action in the agent's action space `-`.
         action : dict
             The selected action ``{component: value}``.
         """
@@ -788,7 +788,7 @@ class RLControllerContinuous(RLController):
         predictors : Dict[str, str]
             Mapping of prediction variable name to predictor name.
         actions : Dict[str, List[Any]]
-            Mapping of component name to the list of allowed action values [-]; the
+            Mapping of component name to the list of allowed action values `-`; the
             keys define the controlled components.
         reward_function : RewardFunction or dict
             Reward function instance or config dict (see :meth:`RewardFunction.make_reward`).
@@ -797,14 +797,14 @@ class RLControllerContinuous(RLController):
         valid_states_function : ValidStatesFunction or dict
             Instance or config dict ``{'control variable': str, 'config info': ...}``.
         include_hour_of_day : bool, optional
-            Append sin/cos of the hour of day [-] to the state vector. Defaults to False.
+            Append sin/cos of the hour of day `-` to the state vector. Defaults to False.
         include_day_of_the_year : bool, optional
-            Append sin/cos of the day of the year [-] to the state vector. Defaults to False.
+            Append sin/cos of the day of the year `-` to the state vector. Defaults to False.
         minimum_time_between_state_switches_h : Dict[str, float], optional
-            Minimum time between action switches per component [h], converted to [s]
+            Minimum time between action switches per component `h`, converted to `s`
             internally (multiplied by 3600). Defaults to None.
         include_time_between_state_switches : bool, optional
-            Append the time since the last switch [s] and the current mode [-] per
+            Append the time since the last switch `s` and the current mode `-` per
             constrained component to the state vector. Defaults to False.
         """
 
@@ -842,20 +842,20 @@ class RLControllerContinuous(RLController):
         """Build the continuous state vector.
 
         Concatenates, in this order: the flattened sensor observations, the optional
-        time features (time since last switch [s] and current mode [-] per constrained
-        component, sin/cos of the hour of day and of the day of the year [-]), and the
+        time features (time since last switch `s` and current mode `-` per constrained
+        component, sin/cos of the hour of day and of the day of the year `-`), and the
         flattened predictions.
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
 
         Returns
         -------
         np.ndarray
             1D float32 array of the state features, in internal units (temperatures
-            [K], powers [kW]).
+            `K`, powers `kW`).
         """
         features: List[float] = []
         for var, value in self.obs.items():
@@ -888,7 +888,7 @@ class RLControllerContinuous(RLController):
         action : dict
             The action just selected, ``{component: value}``.
         current_time : float
-            Current simulation time [s].
+            Current simulation time `s`.
         """
 
         if self.minimum_time_between_state_switches is not None:
@@ -903,7 +903,7 @@ class RLControllerContinuous(RLController):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
         valid_actions : dict
             Currently valid actions, ``{component: [values]}``.
 
@@ -911,7 +911,7 @@ class RLControllerContinuous(RLController):
         -------
         dict
             ``valid_actions`` with the constrained components limited to their current
-            mode while ``time_since_last_switch < minimum_time_between_state_switches`` [s].
+            mode while ``time_since_last_switch < minimum_time_between_state_switches`` `s`.
         """
 
         if self.minimum_time_between_state_switches is not None:
@@ -928,7 +928,7 @@ class RLControllerContinuous(RLController):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
 
         Returns
         -------
@@ -951,14 +951,14 @@ class RLControllerContinuous(RLController):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
         RL_state : np.ndarray
             Continuous state vector at the current step.
 
         Returns
         -------
         idx : int
-            Index of the selected action in the agent's action space [-].
+            Index of the selected action in the agent's action space `-`.
         action : dict
             The selected action ``{component: value}``.
         """
@@ -1001,12 +1001,12 @@ class DoubleDeepQLearningController(RLControllerContinuous):
         sensors : Dict[str, str]
             Mapping of observation variable name to sensor name.
         actions : Dict[str, List[Any]]
-            Mapping of component name to the list of allowed action values [-]; the
+            Mapping of component name to the list of allowed action values `-`; the
             keys define the controlled components.
         reward_function : RewardFunction or dict
             Reward function instance or config dict (see :meth:`RewardFunction.make_reward`).
         state_dim : int, optional
-            Dimension of the continuous state vector [-]. If None, it is inferred in
+            Dimension of the continuous state vector `-`. If None, it is inferred in
             ``initialize`` from the sensor measurement sizes, the predictor prediction
             sizes and the enabled time features. Defaults to None.
         exploration_policy : ExplorationPolicy or dict, optional
@@ -1017,20 +1017,20 @@ class DoubleDeepQLearningController(RLControllerContinuous):
             Instance or config dict; empty/None means all actions are valid.
             Defaults to {}.
         include_hour_of_day : bool, optional
-            Append sin/cos of the hour of day [-] to the state vector. Defaults to False.
+            Append sin/cos of the hour of day `-` to the state vector. Defaults to False.
         include_day_of_the_year : bool, optional
-            Append sin/cos of the day of the year [-] to the state vector. Defaults to False.
+            Append sin/cos of the day of the year `-` to the state vector. Defaults to False.
         include_time_between_state_switches : bool, optional
-            Append the time since the last switch [s] and the current mode [-] per
+            Append the time since the last switch `s` and the current mode `-` per
             constrained component to the state vector. Defaults to False.
         agent_config_info : Dict, optional
             Keyword arguments for :class:`DoubleDeepQLearningAgent` (``'state_dim'`` is
-            added automatically), e.g. ``'epsilon'`` [-], ``'decay'`` [h], ``'alpha'`` [-]
-            (learning rate), ``'gamma'`` [-], ``'min_epsilon'`` [-], ``'hidden_layers'``
-            [list of int], ``'buffer_size'`` [-], ``'batch_size'`` [-],
-            ``'target_update_freq'`` [-], ``'tau'`` [-]. Defaults to {}.
+            added automatically), e.g. ``'epsilon'`` `-`, ``'decay'`` `h`, ``'alpha'`` `-`
+            (learning rate), ``'gamma'`` `-`, ``'min_epsilon'`` `-`, ``'hidden_layers'``
+            [list of int], ``'buffer_size'`` `-`, ``'batch_size'`` `-`,
+            ``'target_update_freq'`` `-`, ``'tau'`` `-`. Defaults to {}.
         minimum_time_between_state_switches_h : Dict[str, float], optional
-            Minimum time between action switches per component [h], converted to [s]
+            Minimum time between action switches per component `h`, converted to `s`
             internally (multiplied by 3600). Defaults to None.
         predictors : Dict[str, str], optional
             Mapping of prediction variable name to predictor name. Defaults to {}.
@@ -1092,16 +1092,16 @@ class DoubleDeepQLearningController(RLControllerContinuous):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` in [s]).
+            Current simulation state (``state.time`` in `s`).
         RL_state : np.ndarray
             Continuous state vector at the current step.
         reward : float
-            Reward computed for the current step [-].
+            Reward computed for the current step `-`.
 
         Returns
         -------
         idx : int
-            Index of the selected action in the agent's action space [-].
+            Index of the selected action in the agent's action space `-`.
         action : dict
             The selected action ``{component: value}``.
         """

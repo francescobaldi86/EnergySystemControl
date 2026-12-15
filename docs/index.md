@@ -1,4 +1,4 @@
-# Energy System Control
+# Index
 
 Welcome to the documentation of Energy System Control.
 

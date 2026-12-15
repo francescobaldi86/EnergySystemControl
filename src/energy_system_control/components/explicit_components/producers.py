@@ -64,7 +64,7 @@ class ConstantPowerProducer(Producer):
     """
     Producer with a constant power value.
 
-    At each step the port flow is set to -power [kW], i.e. negative because
+    At each step the port flow is set to -power `kW`, i.e. negative because
     the produced energy leaves the component (package sign convention).
     """
     def __init__(self, name: str, production_type: str, power: float):
@@ -76,8 +76,8 @@ class ConstantPowerProducer(Producer):
         production_type : str
             Type of the produced flow (e.g. 'electricity').
         power : float
-            Constant produced power [kW], as a positive magnitude; the flow
-            written on the port is -power [kW].
+            Constant produced power `kW`, as a positive magnitude; the flow
+            written on the port is -power `kW`.
         """
         super().__init__(name, production_type)
         self.power = power  # 
@@ -85,7 +85,7 @@ class ConstantPowerProducer(Producer):
     def step(self, state: SimulationState, action = None): 
         """
         Write the produced power on the port: flows[production_type] =
-        -power [kW] (negative = leaving the component). action is not used.
+        -power `kW` (negative = leaving the component). action is not used.
         """
         self.ports[self.port_name].flows[self.production_type] = -self.power  # Since it is a producer, the net energy flow is always negative
 
@@ -101,16 +101,16 @@ class AnaerobicDigester(Producer):
     methane_fraction.
 
     Internal state and port flows use SI units, with power in kW and energy in
-    kJ: biogas_rate [m³/s], mass_flow [kg/s], chemical_power [kW],
-    biogas_LHV [kJ/kg], biogas_density [kg/m³]. At each step the flows written
+    kJ: biogas_rate [m³/s], mass_flow `kg/s`, chemical_power `kW`,
+    biogas_LHV `kJ/kg`, biogas_density [kg/m³]. At each step the flows written
     on the port are negative (the produced biogas leaves the component):
     flows['mass'] = -mass_flow, flows['volume'] = -biogas_rate,
     flows['chemical_energy'] = -chemical_power.
 
     Biogas properties are computed from the methane volume fraction x_ch4:
     density = x_ch4*rho_CH4 + (1-x_ch4)*rho_CO2 [kg/m³], methane mass fraction
-    = x_ch4*rho_CH4/density [-], LHV = methane mass fraction * Methane.LHV
-    [kJ/kg].
+    = x_ch4*rho_CH4/density `-`, LHV = methane mass fraction * Methane.LHV
+    `kJ/kg`.
     """
     biogas_rate: float
     constant_biogas_rate: float
@@ -146,7 +146,7 @@ class AnaerobicDigester(Producer):
             (divided by 3600 and by 1000). Used when biogas_rate_ts_data is
             not provided. Defaults to None.
         constant_methane_fraction : float | None, optional
-            Constant methane volume fraction of the biogas produced [-]
+            Constant methane volume fraction of the biogas produced `-`
             (vol/vol), must be between 0 and 1. Used when
             methane_fraction_ts_data is not provided. Defaults to None.
         biogas_rate_ts_data : TimeSeriesData | None, optional
@@ -155,7 +155,7 @@ class AnaerobicDigester(Producer):
             converted to m³/s at resampling. If provided, the digester
             production is data-driven. Defaults to None.
         methane_fraction_ts_data : TimeSeriesData | None, optional
-            Time series of the methane fraction of the biogas produced [-]
+            Time series of the methane fraction of the biogas produced `-`
             (var_type='adimensional'). Defaults to None.
 
         Notes
@@ -187,12 +187,12 @@ class AnaerobicDigester(Producer):
 
     @property
     def methane_mass_fraction(self) -> float:
-        """Methane mass fraction [-] of the biogas."""
+        """Methane mass fraction `-` of the biogas."""
         return (self.methane_fraction * Methane.rho) / self.biogas_density
 
     @property
     def biogas_LHV(self) -> float:
-        """Biogas lower heating value [kJ/kg] (methane mass fraction times Methane.LHV)."""
+        """Biogas lower heating value `kJ/kg` (methane mass fraction times Methane.LHV)."""
         return (self.methane_mass_fraction * Methane.LHV)
 
     @property
@@ -209,13 +209,13 @@ class AnaerobicDigester(Producer):
 
     @property
     def mass_flow(self) -> float:
-         """Biogas mass flow [kg/s] (volume flow times density)."""
+         """Biogas mass flow `kg/s` (volume flow times density)."""
          # Ora possiamo usare la proprietà corretta
          return self.biogas_rate * self.biogas_density
     
     @property
     def chemical_power(self) -> float:
-        """Biogas chemical power [kW] (mass flow [kg/s] times LHV [kJ/kg])."""
+        """Biogas chemical power `kW` (mass flow `kg/s` times LHV `kJ/kg`)."""
         return self.mass_flow * self.biogas_LHV
 
     def initialize(self, init_context: InitContext):
@@ -224,7 +224,7 @@ class AnaerobicDigester(Producer):
         time vector (from the time series if provided, otherwise by repeating
         the constant value), validate that the methane fraction lies within
         [0, 1], and initialize the current biogas_rate [m³/s] and
-        methane_fraction [-] to the first values.
+        methane_fraction `-` to the first values.
         """
         super().initialize(init_context)
         # Saving the actual used data for the biogas generation
@@ -257,11 +257,11 @@ class AnaerobicDigester(Producer):
         Update the production at the current time step and write the port
         flows.
 
-        Sets methane_fraction [-] and biogas_rate [m³/s] from the data arrays
-        at state.time_id, updates the port attributes (methane_fraction [-],
-        LHV [kJ/kg], density [kg/m³]) and writes the negative flows of the
-        produced biogas: flows['mass'] = -mass_flow [kg/s], flows['volume'] =
-        -biogas_rate [m³/s], flows['chemical_energy'] = -chemical_power [kW]
+        Sets methane_fraction `-` and biogas_rate [m³/s] from the data arrays
+        at state.time_id, updates the port attributes (methane_fraction `-`,
+        LHV `kJ/kg`, density [kg/m³]) and writes the negative flows of the
+        produced biogas: flows['mass'] = -mass_flow `kg/s`, flows['volume'] =
+        -biogas_rate [m³/s], flows['chemical_energy'] = -chemical_power `kW`
         (negative = leaving the component). action is not used.
         """
         self.methane_fraction = self.methane_fraction_data[state.time_id]
@@ -279,7 +279,7 @@ class AnaerobicDigester(Producer):
     def set_inherited_port_values(self, state: SimulationState):
         """
         Propagate the thermodynamic properties of the produced biogas (methane
-        fraction [-], LHV [kJ/kg], density [kg/m3]) to the downstream
+        fraction `-`, LHV `kJ/kg`, density `kg/m3`) to the downstream
         connected port (e.g. a BiogasStorage), both as port attributes and as
         a nested dictionary {port_name: {'methane_fraction', 'LHV',
         'density'}}.
@@ -336,7 +336,7 @@ class AnaerobicDigester(Producer):
             strftime format of the datetime index in the CSV file. Defaults to
             "%Y%m%d:%H%M".
         rescale_factor : float, optional
-            Dimensionless factor [-] multiplying the biogas volume flow data.
+            Dimensionless factor `-` multiplying the biogas volume flow data.
             Defaults to 1.0.
         volume_flow_unit : VolumeFlowUnits, optional
             Unit of the biogas volume flow column, one of 'l/h', 'm3/h',
@@ -345,7 +345,7 @@ class AnaerobicDigester(Producer):
             Name of the column containing the biogas volume flow.
             Defaults to "Produzione biogas[L/h]".
         methane_fraction_column_name : str, optional
-            Name of the column containing the methane fraction [-] of the
+            Name of the column containing the methane fraction `-` of the
             biogas produced. Defaults to "contenuto metano in biogas
             prodotto".
         **kwargs
@@ -400,7 +400,7 @@ class AnaerobicDigester(Producer):
             'datetime' (exact timestamp), 'yearly' (month/day/time, year
             ignored), 'daily' (time of day only). Defaults to "yearly".
         rescale_factor : float, optional
-            Dimensionless factor [-] multiplying the biogas volume flow data.
+            Dimensionless factor `-` multiplying the biogas volume flow data.
             Defaults to 1.0.
         volume_flow_unit : VolumeFlowUnits, optional
             Unit of the biogas volume flow column, one of 'l/h', 'm3/h',
@@ -409,7 +409,7 @@ class AnaerobicDigester(Producer):
             Name of the column containing the biogas volume flow.
             Defaults to "Produzione biogas[L/h]".
         methane_fraction_column_name : str, optional
-            Name of the column containing the methane fraction [-] of the
+            Name of the column containing the methane fraction `-` of the
             biogas produced. Defaults to "contenuto metano in biogas
             prodotto".
         **kwargs
@@ -456,9 +456,9 @@ class AnaerobicDigester(Producer):
         Parameters
         ----------
         time_step_h : float
-            Simulation time step [h].
+            Simulation time step `h`.
         simulation_end_h : float
-            End of the simulation [h] (used to repeat/trim the input data).
+            End of the simulation `h` (used to repeat/trim the input data).
         simulation_start_datetime : datetime | None, optional
             Start datetime of the simulation, used for time alignment.
             Defaults to None.

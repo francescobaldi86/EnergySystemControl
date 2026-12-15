@@ -13,17 +13,17 @@ class InternalCombustionEngine(ControlledComponent):
     Controllable internal combustion engine converting fuel chemical power into electricity.
 
     The control action is the electric load factor alpha = P_el / P_el_design, between
-    0.0 and 1.0 [-]. The electric power output is P_el = alpha * P_el_design [kW] and the
-    fuel chemical power input is P_fuel = P_el / eta_el(alpha) [kW], where the electrical
+    0.0 and 1.0 `-`. The electric power output is P_el = alpha * P_el_design `kW` and the
+    fuel chemical power input is P_fuel = P_el / eta_el(alpha) `kW`, where the electrical
     efficiency eta_el is either the constant ``efficiency_el`` or a quadratic polynomial
-    in the load factor, eta_el(alpha) = -0.3167 * alpha^2 + 0.4752 * alpha + 0.0064 [-].
+    in the load factor, eta_el(alpha) = -0.3167 * alpha^2 + 0.4752 * alpha + 0.0064 `-`.
 
     Ports: an electricity port (``<name>_electricity_port``) and a fuel port
     (``<name>_<fuel>_port``). Sign convention: a flow is positive when it enters the
     component and negative when it leaves it, so the electricity flow is negative (power
     generated) while the fuel flows are positive (fuel consumed). The fuel port carries
-    the chemical power [kW] plus the equivalent mass flow [kg/s] and volume flow [m^3/s],
-    obtained with the LHV [kJ/kg] and density [kg/m^3] propagated on the port (e.g. by a
+    the chemical power `kW` plus the equivalent mass flow `kg/s` and volume flow `m^3/s`,
+    obtained with the LHV `kJ/kg` and density [kg/m^3] propagated on the port (e.g. by a
     BiogasStorage): mass = P_fuel / LHV, volume = mass / density.
     """
     def __init__(self, name: str, P_el_design: float, efficiency_el: float | None = None, 
@@ -34,9 +34,9 @@ class InternalCombustionEngine(ControlledComponent):
         name : str
             Name of the component.
         P_el_design : float
-            Design (nominal) electric power output [kW].
+            Design (nominal) electric power output `kW`.
         efficiency_el : float, optional
-            Constant electrical efficiency [-], used only when ``polynomial_efficiency``
+            Constant electrical efficiency `-`, used only when ``polynomial_efficiency``
             is False. Defaults to None (quadratic polynomial efficiency is used).
         fuel : FuelType, optional
             Fuel feeding the engine: 'biogas' or 'generic_fuel' (the latter is internally
@@ -83,12 +83,12 @@ class InternalCombustionEngine(ControlledComponent):
         Parameters
         ----------
         load_factor : float
-            Load factor alpha = P_el / P_el_design [-], between 0.0 and 1.0.
+            Load factor alpha = P_el / P_el_design `-`, between 0.0 and 1.0.
 
         Returns
         -------
         float
-            Electrical efficiency [-].
+            Electrical efficiency `-`.
         """
         if load_factor <= 0.0:
             return 0.0
@@ -105,15 +105,15 @@ class InternalCombustionEngine(ControlledComponent):
 
         Sign convention: a flow entering (absorbed by) the component is positive, a flow
         leaving (delivered by) the component is negative. The electricity flow is set to
-        -P_el_design * action [kW] (power generated, hence negative) and the fuel flows
-        (chemical power [kW], mass [kg/s], volume [m^3/s]) to the consumed fuel.
+        -P_el_design * action `kW` (power generated, hence negative) and the fuel flows
+        (chemical power `kW`, mass `kg/s`, volume `m^3/s`) to the consumed fuel.
 
         Parameters
         ----------
         state : SimulationState
             Current simulation state (its time is used in the error message).
         action : float
-            Control input: the electric load factor alpha in [0.0, 1.0] [-], i.e. the
+            Control input: the electric load factor alpha in [0.0, 1.0] (dimensionless), i.e. the
             fraction of the design electric power to generate.
 
         Raises

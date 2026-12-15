@@ -47,8 +47,8 @@ class MPCController(Controller):
     Controller), together with `update_problem_parameters(state)` to refresh the
     cvxpy parameter values.
 
-    Units: internal states use SI units, with power in [kW] (see
-    docs/AI_DEVELOPMENT_GUIDELINES.md §4.1); temperatures are in [K]. The
+    Units: internal states use SI units, with power in `kW` (see
+    docs/AI_DEVELOPMENT_GUIDELINES.md §4.1); temperatures are in `K`. The
     exact units of the decision variables are defined by the subclass problem
     (see MPCController_HybridDHW for the DHW formulation). Sign convention: a
     flow is positive when it enters the component/system, negative when it
@@ -105,7 +105,7 @@ class MPCController(Controller):
             Maps a prediction variable name to the name of the predictor that
             provides it, e.g. {"pv_power": "pv_predictor"}.
         horizon : float
-            Prediction/optimization horizon [h]. The number of optimization
+            Prediction/optimization horizon `h`. The number of optimization
             steps is int(horizon // optimization_time_step_h), where the time
             step is defined by the subclass problem. Must be > 0 (a ValueError
             is raised otherwise).
@@ -114,12 +114,12 @@ class MPCController(Controller):
             Defaults to "HIGHS".
         minimum_time_off_h : dict, optional
             Maps component name to the minimum time that component must remain
-            OFF before it can be switched ON again [h]; converted internally to
+            OFF before it can be switched ON again `h`; converted internally to
             seconds (multiplied by 3600) by the base Controller. Defaults to
             {} (no constraint).
         minimum_time_on_h : dict, optional
             Maps component name to the minimum time that component must remain
-            ON before it can be switched OFF again [h]; converted internally to
+            ON before it can be switched OFF again `h`; converted internally to
             seconds (multiplied by 3600). Defaults to {} (no constraint).
         warm_start : bool, optional
             If True, after each solve the solution is stored and shifted by one
@@ -175,7 +175,7 @@ class MPCController(Controller):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (time and time_step in [s], time_id as
+            Current simulation state (time and time_step in `s`, time_id as
             integer step index).
         """
         return None
@@ -193,7 +193,7 @@ class MPCController(Controller):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (time and time_step in [s], time_id as
+            Current simulation state (time and time_step in `s`, time_id as
             integer step index).
 
         Returns
@@ -291,21 +291,21 @@ class MPCController_HybridDHW(MPCController):
     The controller solves, at each optimization step, a MILP over
     TIME_HORIZON = int(horizon // time_step_h) steps. Decision variables (all
     vectors of length TIME_HORIZON):
-      - temperature_hot_water_storage [K]
-      - energy_battery [kWh] (battery energy; the capacity is taken as
-        max_capacity [kJ] / 3600, and power [kW] integrated over a step [h])
+      - temperature_hot_water_storage `K`
+      - energy_battery `kWh` (battery energy; the capacity is taken as
+        max_capacity `kJ` / 3600, and power `kW` integrated over a step `h`)
       - power_from_grid, power_to_grid, power_to_battery, power_from_battery,
-        power_heat_pump, power_resistance [kW]
-      - status_heat_pump, status_resistance [-] (boolean, 0/1 on/off)
-      - slack_temperature [K] (comfort violation, penalized in the objective)
+        power_heat_pump, power_resistance `kW`
+      - status_heat_pump, status_resistance `-` (boolean, 0/1 on/off)
+      - slack_temperature `K` (comfort violation, penalized in the objective)
 
     Sign convention: power variables are positive when the power flows into
     the system bus; `power_from_grid` > 0 means buying electricity from the
     grid, `power_to_grid` > 0 means selling to it.
 
     Objective (minimized, evaluated per optimization step, i.e. not scaled by
-    time_step_h): ENERGY_COST [EUR/kWh] * sum(power_from_grid)
-    - ENERGY_VALUE [EUR/kWh] * sum(power_to_grid)
+    time_step_h): ENERGY_COST `EUR/kWh` * sum(power_from_grid)
+    - ENERGY_VALUE `EUR/kWh` * sum(power_to_grid)
     + COST_OF_TEMPERATURE_VIOLATION * sum(slack_temperature).
 
     Main constraints: electrical power balance at the bus, thermal-storage
@@ -343,60 +343,60 @@ class MPCController_HybridDHW(MPCController):
         name : str
             Name of the controller.
         horizon : float
-            Prediction/optimization horizon [h]; the number of optimization
+            Prediction/optimization horizon `h`; the number of optimization
             steps is int(horizon // time_step_h). Must be > 0.
         time_step_h : float
-            Time step of the optimization problem [h]; the simulation state
+            Time step of the optimization problem `h`; the simulation state
             and the predictions are sampled every time_step_h hours inside
             the problem.
         heat_pump_name : str
             Name of the controlled heat pump component; the action sent to it
-            is its on/off status (0/1 [-]).
+            is its on/off status (0/1 `-`).
         storage_temperature_sensor : str | None, optional
-            Name of the sensor measuring the hot-water storage temperature [K].
+            Name of the sensor measuring the hot-water storage temperature `K`.
             If None, the initial storage-temperature parameter defaults to
             323.15 K (50 °C). Defaults to None.
         battery_SOC_sensor : str | None, optional
-            Name of the sensor measuring the battery state of charge [-].
+            Name of the sensor measuring the battery state of charge `-`.
             If None, the initial SOC parameter defaults to 0.5. Defaults to
             None.
         PV_power_predictor_name : str | None, optional
             Name of the predictor for the PV power; compulsory if a PV panel is
             present. Defaults to None.
         heat_demand_predictor_name : str | None, optional
-            Name of the predictor for the DHW heat demand [kW]; compulsory if a
+            Name of the predictor for the DHW heat demand `kW`; compulsory if a
             heat demand is present. Defaults to None.
         electricity_demand_predictor_name : str | None, optional
-            Name of the predictor for the electricity demand [kW]; compulsory if
+            Name of the predictor for the electricity demand `kW`; compulsory if
             an electricity demand is present. Defaults to None.
         temperature_comfort : float, optional
-            Lower comfort bound of the storage temperature [°C], converted
+            Lower comfort bound of the storage temperature `°C`, converted
             internally to kelvin (+ 273.15); the storage temperature may go
             below it only by paying the slack variable. Defaults to 40.
         temperature_max : float, optional
-            Hard upper bound of the storage temperature [°C], converted
+            Hard upper bound of the storage temperature `°C`, converted
             internally to kelvin (+ 273.15). Defaults to 80.
         bounds_SOC : Tuple[float, float], optional
-            (min, max) bounds of the battery state of charge [-], used for
+            (min, max) bounds of the battery state of charge `-`, used for
             the battery energy limits. Defaults to (0.3, 0.9).
         cost_of_temperature_violation : float, optional
             Cost coefficient of the temperature-comfort slack in the
-            objective; the slack is in [K], so the coefficient acts as [EUR/K]
+            objective; the slack is in `K`, so the coefficient acts as [EUR/K]
             per optimization step. Defaults to 1000.0.
         minimum_time_off_h : float | None, optional
             Minimum time the heat pump must remain OFF before it can be
-            switched ON again [h]; converted internally to seconds (multiplied
+            switched ON again `h`; converted internally to seconds (multiplied
             by 3600) by the base Controller. Defaults to None (no constraint).
         minimum_time_on_h : float | None, optional
             Minimum time the heat pump must remain ON before it can be
-            switched OFF again [h]; converted internally to seconds (multiplied
+            switched OFF again `h`; converted internally to seconds (multiplied
             by 3600). Defaults to None (no constraint).
         pv_power_prediction_type : str, optional
             Interpretation of the PV predictor output: 'PV power' (the
-            predictor returns the PV power [kW] directly) or 'Solar radiation'
+            predictor returns the PV power `kW` directly) or 'Solar radiation'
             (the predictor returns two columns, direct normal and diffuse
-            horizontal irradiance [W/m^2], converted to PV power [kW] via the
-            plane-of-array irradiation and the panel installed power [kW]).
+            horizontal irradiance `W/m^2`, converted to PV power `kW` via the
+            plane-of-array irradiation and the panel installed power `kW`).
             Defaults to 'PV power'.
         warm_start : bool, optional
             If True, warm-start each solve from the shifted previous solution.
@@ -566,13 +566,13 @@ class MPCController_HybridDHW(MPCController):
         or Parameters (LP twin); everything else is shared between the two.
 
         Decision variables (vectors of length TIME_HORIZON = int(horizon // time_step_h)):
-        temperature_hot_water_storage [K], energy_battery [kWh], power_from_grid,
+        temperature_hot_water_storage `K`, energy_battery `kWh`, power_from_grid,
         power_to_grid, power_to_battery, power_from_battery, power_heat_pump,
-        power_resistance [kW], status_heat_pump / status_resistance (boolean [-]),
-        slack_temperature [K].
+        power_resistance `kW`, status_heat_pump / status_resistance (boolean `-`),
+        slack_temperature `K`.
 
-        Objective (minimized): ENERGY_COST [EUR/kWh] * sum(power_from_grid)
-        - ENERGY_VALUE [EUR/kWh] * sum(power_to_grid)
+        Objective (minimized): ENERGY_COST `EUR/kWh` * sum(power_from_grid)
+        - ENERGY_VALUE `EUR/kWh` * sum(power_to_grid)
         + COST_OF_TEMPERATURE_VIOLATION * sum(slack_temperature).
 
         Constraints: bus power balance, thermal-storage temperature dynamics with
@@ -636,7 +636,7 @@ class MPCController_HybridDHW(MPCController):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (time and time_step in [s], time_id as
+            Current simulation state (time and time_step in `s`, time_id as
             integer step index).
 
         Returns
@@ -711,7 +711,7 @@ class MPCController_HybridDHW(MPCController):
     def get_obs(self, environment, state) -> Dict[str, Any]:
         """
         Read the configured sensors into `self.obs` and return the observation
-        dict (keys: 'temperature_storage' [K] and/or 'soc_battery' [-],
+        dict (keys: 'temperature_storage' `K` and/or 'soc_battery' `-`,
         depending on which sensors were provided).
         """
         self.obs = {}
@@ -724,14 +724,14 @@ class MPCController_HybridDHW(MPCController):
     def update_problem_parameters(self, state: SimulationState):
         """
         Refresh the cvxpy parameter values from the current observations and
-        predictions: TH_DEMAND and EL_DEMAND [kW], POWER_PV [kW],
-        TEMPERATURE_STORAGE_0 [K], SOC_0 [-], and the derived B_TES [K]
+        predictions: TH_DEMAND and EL_DEMAND `kW`, POWER_PV `kW`,
+        TEMPERATURE_STORAGE_0 `K`, SOC_0 `-`, and the derived B_TES `K`
         (heat-demand term of the storage-temperature dynamics).
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (time and time_step in [s], time_id as
+            Current simulation state (time and time_step in `s`, time_id as
             integer step index).
         """
         # Method that updates problem parameters depending on the current state of the simulation
@@ -776,9 +776,9 @@ class MPCController_HybridDHW(MPCController):
         predictor : Predictor | None
             The predictor to query; None means "no prediction available".
         state : SimulationState
-            Current simulation state (time_step in [s]).
+            Current simulation state (time_step in `s`).
         prediction_required_size : int
-            Number of horizon steps for which the prediction is needed [-].
+            Number of horizon steps for which the prediction is needed `-`.
 
         Returns
         -------
@@ -818,8 +818,8 @@ class MPCProblem:
         prices, cost coefficients...).
     variable_parameters : Dict[str, cp.Parameter] | None
         cvxpy Parameters refreshed at each step from the state and the
-        predictions (e.g. POWER_PV, EL_DEMAND, TH_DEMAND [kW],
-        TEMPERATURE_STORAGE_0 [K], SOC_0 [-], B_TES [K]).
+        predictions (e.g. POWER_PV, EL_DEMAND, TH_DEMAND `kW`,
+        TEMPERATURE_STORAGE_0 `K`, SOC_0 `-`, B_TES `K`).
     problem : cp.Problem | None
         The cvxpy Problem (objective + constraints) that is solved.
     """

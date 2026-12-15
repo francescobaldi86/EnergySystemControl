@@ -10,9 +10,9 @@ controllers of the package, together with two concrete controllers:
   its charger, driven by the AC-side power balance.
 
 Unit conventions: internal states use SI units, except power and energy which
-are expressed in [kW] and [kJ]. Temperatures read from sensors are in [K],
-while user-facing temperature inputs are given in [°C] and converted
-internally with C2K. Durations given in [h] are converted to [s] multiplying
+are expressed in `kW` and `kJ`. Temperatures read from sensors are in `K`,
+while user-facing temperature inputs are given in `°C` and converted
+internally with C2K. Durations given in `h` are converted to `s` multiplying
 by 3600. For power flows and control actions, the sign convention is positive
 when the flow enters the controlled component and negative when it leaves it.
 """
@@ -39,7 +39,7 @@ class Controller(ABC):
     Actions are dictionaries mapping each controlled component name to its
     action value. For on/off components the action is a dimensionless load
     factor (1.0 = fully ON, 0.0 = OFF); for power-based components (e.g.
-    battery chargers) the action is a power [kW], positive when the power
+    battery chargers) the action is a power `kW`, positive when the power
     enters the component (e.g. charging) and negative when it leaves (e.g.
     discharging).
     """
@@ -72,7 +72,7 @@ class Controller(ABC):
         Parameters
         ----------
         name : str
-            Name of the controller [-]
+            Name of the controller `-`
         controlled_components : list of str
             A list of the names of the controlled components. Component
             objects are also accepted and are converted to their ``name``
@@ -85,13 +85,13 @@ class Controller(ABC):
             attribute.
         minimum_time_off_h : dict, optional
             Dictionary mapping a controlled component name to the minimum time
-            [h] that the component must remain OFF before it can be turned ON
-            again. Values are converted to [s] multiplying by 3600. Defaults
+            `h` that the component must remain OFF before it can be turned ON
+            again. Values are converted to `s` multiplying by 3600. Defaults
             to an empty dictionary.
         minimum_time_on_h : dict, optional
             Dictionary mapping a controlled component name to the minimum time
-            [h] that the component must remain ON before it can be turned OFF
-            again. Values are converted to [s] multiplying by 3600. Defaults
+            `h` that the component must remain ON before it can be turned OFF
+            again. Values are converted to `s` multiplying by 3600. Defaults
             to an empty dictionary.
         predictors : dict, optional
             A dictionary of the predictors used by the controller: the key is
@@ -99,7 +99,7 @@ class Controller(ABC):
             of the predictor. Defaults to an empty dictionary.
         minimum_load : dict, optional
             Dictionary mapping a controlled component name to its minimum
-            load [-] (fraction of nominal power) applied when the component
+            load `-` (fraction of nominal power) applied when the component
             is forced to stay ON by the minimum-time limitations. Defaults to
             0.0 for every controlled component.
         """
@@ -128,7 +128,7 @@ class Controller(ABC):
         Bind the controller to the environment: resolve controlled components,
         sensors and predictors by name and initialize the memory of the
         previous actions (0) and of the time since the last state change
-        (0.0 [s]) for each controlled component.
+        (0.0 `s`) for each controlled component.
 
         Parameters
         ----------
@@ -157,8 +157,8 @@ class Controller(ABC):
         -------
         dict
             Dictionary mapping each sensor variable name to its measurement
-            (units depend on the sensor, e.g. [K] for temperatures, [kW] for
-            powers, [-] for SOC). Predictions are stored in
+            (units depend on the sensor, e.g. `K` for temperatures, `kW` for
+            powers, `-` for SOC). Predictions are stored in
             ``self.predictions``.
         """
         self.obs = {var: sensor.get_measurement() for var, sensor in self.sensors.items()}
@@ -203,7 +203,7 @@ class Controller(ABC):
         ----------
         state : SimulationState
             Current simulation state (``state.time`` and ``state.time_step``
-            are in [s]).
+            are in `s`).
         **kwargs
             Extra keyword arguments forwarded to :meth:`_compute_action`.
 
@@ -254,16 +254,16 @@ class Controller(ABC):
         Enforce the minimum ON/OFF times on on/off controlled components.
 
         For each controlled component with both a minimum time OFF and a
-        minimum time ON defined (stored in [s]), a requested state change
+        minimum time ON defined (stored in `s`), a requested state change
         (action > 0 vs previous action <= 0) is only accepted if the time
-        elapsed since the last state change [s] is at least the corresponding
+        elapsed since the last state change `s` is at least the corresponding
         minimum; otherwise the component is kept OFF (action set to 0.0) or
-        kept ON at its minimum load [-].
+        kept ON at its minimum load `-`.
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time_step`` in [s]).
+            Current simulation state (``state.time_step`` in `s`).
         action : dict
             Raw action dictionary mapping controlled component names to
             actions.
@@ -310,7 +310,7 @@ class HeaterControllerWithBandwidth(Controller):
     """
     Controller for a heater with a bandwidth: it tries to keep the temperature within the specific band
 
-    The temperature T read from ``temperature_sensor`` [K] is compared against
+    The temperature T read from ``temperature_sensor`` `K` is compared against
     the comfort setpoint and its bandwidth (hysteresis):
 
     - if T <= T_comfort: the heater is turned ON (action = 1);
@@ -323,7 +323,7 @@ class HeaterControllerWithBandwidth(Controller):
 
     The action returned by :meth:`get_action` is a dictionary
     ``{controlled_component: 1 | 0 | previous action}``, i.e. a dimensionless
-    on/off command [-].
+    on/off command `-`.
     """
     def __init__(self, 
                  name, 
@@ -337,27 +337,27 @@ class HeaterControllerWithBandwidth(Controller):
         Parameters
         ----------
         name : str
-            Name of the controller [-].
+            Name of the controller `-`.
         controlled_component : str
             Name (or object) of the controlled heater/heat pump component.
         temperature_sensor : str
             Name (or object) of the sensor measuring the storage temperature;
-            the reading is expected in [K] and is stored under the variable
+            the reading is expected in `K` and is stored under the variable
             'Storage temperature'.
         temperature_comfort : float
-            Comfort temperature setpoint [°C], converted internally to
+            Comfort temperature setpoint `°C`, converted internally to
             kelvin via C2K.
         temperature_bandwidth : float
-            Width of the hysteresis band [K] added above the comfort setpoint
+            Width of the hysteresis band `K` added above the comfort setpoint
             (a temperature difference, numerically equal in °C; not
             converted).
         minimum_time_off_h : float, optional
             Minimum time the heater must stay OFF before being turned ON
-            again [h], converted to [s] multiplying by 3600. Defaults to None
+            again `h`, converted to `s` multiplying by 3600. Defaults to None
             (no limitation).
         minimum_time_on_h : float, optional
             Minimum time the heater must stay ON before being turned OFF again
-            [h], converted to [s] multiplying by 3600. Defaults to None (no
+            `h`, converted to `s` multiplying by 3600. Defaults to None (no
             limitation).
         """
 
@@ -389,7 +389,7 @@ class HeaterControllerWithBandwidth(Controller):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time_step`` in [s]).
+            Current simulation state (``state.time_step`` in `s`).
         external_input : int or float, optional
             External dimensionless override: if > 0, the heater is forced ON
             (action = max(external_input, bandwidth action)). Defaults to 0.
@@ -419,17 +419,17 @@ class ChargeController(Controller):
     """
     Rule-based controller for charging/discharging a battery through its charger.
 
-    The controller reads the battery SOC [-] and, optionally, the PV power
-    [kW] and the AC-side output power [kW]. The DC-side balance
+    The controller reads the battery SOC `-` and, optionally, the PV power
+    `kW` and the AC-side output power `kW`. The DC-side balance
     ``DC_balance = PV_power + AC_output / baseline_inverter_efficiency``
-    [kW] sets the desired direction: if positive the battery is charged, if
-    negative it is discharged. The requested energy per time step [kJ] is
-    limited both by the charger power limits [kW] and by the energy actually
+    `kW` sets the desired direction: if positive the battery is charged, if
+    negative it is discharged. The requested energy per time step `kJ` is
+    limited both by the charger power limits `kW` and by the energy actually
     available in the battery between SOC_min and SOC_max (the battery capacity
-    is stored in [kJ]).
+    is stored in `kJ`).
 
     The action returned by :meth:`get_action` is
-    ``{'<battery_name>_charger': power [kW]}``, positive when charging (power
+    ``{'<battery_name>_charger': power `kW`}``, positive when charging (power
     entering the battery) and negative when discharging.
     """
     battery_name: str
@@ -451,33 +451,33 @@ class ChargeController(Controller):
         Parameters
         ----------
         name : str
-            Name of the controller [-].
+            Name of the controller `-`.
         battery_name : str
             Name (or object) of the controlled battery; its charger is assumed
             to be named ``'<battery_name>_charger'``.
         battery_SOC_sensor_name : str
             Name (or object) of the sensor reading the battery state of charge
-            [-], stored under the variable 'battery SOC'.
+            `-`, stored under the variable 'battery SOC'.
         AC_output_sensor_name : str, optional
             Name (or object) of the sensor reading the AC-side output power
-            [kW] (e.g. the inverter AC output), stored under the variable
+            `kW` (e.g. the inverter AC output), stored under the variable
             'output power'. If None, this variable is not read. Defaults to
             None.
         PV_power_sensor_name : str, optional
-            Name (or object) of the sensor reading the PV power [kW], stored
+            Name (or object) of the sensor reading the PV power `kW`, stored
             under the variable 'PV power'. If None, this variable is not read.
             Defaults to None.
         SOC_min : float, optional
-            Minimum allowed state of charge [-], used as discharge limit.
+            Minimum allowed state of charge `-`, used as discharge limit.
             Defaults to 0.3.
         SOC_max : float, optional
-            Maximum allowed state of charge [-], used as charge limit.
+            Maximum allowed state of charge `-`, used as charge limit.
             Defaults to 0.9.
         baseline_battery_efficiency : float, optional
-            Battery charge/discharge efficiency [-] used to relate the stored
-            energy [kJ] to the charger power. Defaults to 0.9.
+            Battery charge/discharge efficiency `-` used to relate the stored
+            energy `kJ` to the charger power. Defaults to 0.9.
         baseline_inverter_efficiency : float, optional
-            Inverter efficiency [-] used to convert the AC output power [kW]
+            Inverter efficiency `-` used to convert the AC output power `kW`
             to the DC side. Defaults to 0.92.
         """
         # battery_name and the sensor arguments may be names (str) or objects
@@ -508,20 +508,20 @@ class ChargeController(Controller):
         """
         Compute the battery charger power for the current time step.
 
-        Positive action means charging the battery. The action [kW] is
-        limited by the charger maximum charge/discharge power [kW] and by the
-        energy available in the battery between SOC_min and SOC_max [kJ]
-        (capacity stored in [kJ], divided by ``state.time_step`` [s]).
+        Positive action means charging the battery. The action `kW` is
+        limited by the charger maximum charge/discharge power `kW` and by the
+        energy available in the battery between SOC_min and SOC_max `kJ`
+        (capacity stored in `kJ`, divided by ``state.time_step`` `s`).
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time_step`` in [s]).
+            Current simulation state (``state.time_step`` in `s`).
 
         Returns
         -------
         dict
-            ``{battery_charger_name: power [kW]}``.
+            ``{battery_charger_name: power `kW`}``.
         """
         # In the case of the inverter, the action is the energy required to balance the controlled sensor node (normally the exchange with the grid)
         # This involves two checks:

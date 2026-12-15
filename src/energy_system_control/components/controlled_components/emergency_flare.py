@@ -13,9 +13,9 @@ class EmergencyFlare(ControlledComponent):
 
     The flare destroys surplus biogas up to a maximum chemical power. It has a single
     biogas port (``<name>_biogas_port``); sign convention: the flow is positive when the
-    biogas enters the flare, negative when it leaves. Besides the chemical power [kW],
-    the port carries the equivalent mass flow [kg/s] and volume flow [m^3/s], derived
-    from the LHV [kJ/kg] and density [kg/m^3] propagated on the port (e.g. by a
+    biogas enters the flare, negative when it leaves. Besides the chemical power `kW`,
+    the port carries the equivalent mass flow `kg/s` and volume flow `m^3/s`, derived
+    from the LHV `kJ/kg` and density [kg/m^3] propagated on the port (e.g. by a
     BiogasStorage): mass = P_chemical / LHV, volume = mass / density.
     """
     def __init__(self, name: str, max_biogas_consumption_kW: float):
@@ -26,7 +26,7 @@ class EmergencyFlare(ControlledComponent):
             Name of the component.
         max_biogas_consumption_kW : float
             Maximum biogas chemical power consumed at full flare operation (action = 1)
-            [kW].
+            `kW`.
         """
         self.max_biogas_consumption_kW = max_biogas_consumption_kW
         self.biogas_port_name = f'{name}_biogas_port'
@@ -41,7 +41,7 @@ class EmergencyFlare(ControlledComponent):
         state : SimulationState
             Current simulation state.
         action : float
-            Control input [-]: 1 means full flare operation (biogas chemical power equal
+            Control input `-`: 1 means full flare operation (biogas chemical power equal
             to ``max_biogas_consumption_kW``), 0 means no operation; values outside
             [0, 1] are clipped to that range. If None, no flows are set.
         """

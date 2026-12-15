@@ -1,7 +1,7 @@
 """Reward functions for the reinforcement-learning controllers.
 
 A :class:`RewardFunction` maps the current :class:`SimulationState` to a scalar
-reward signal (dimensionless [-], or [EUR] for the cost-based rewards; higher is
+reward signal (dimensionless `-`, or `EUR` for the cost-based rewards; higher is
 better). Concrete rewards can be summed with :class:`CompositeReward` and built
 from config dicts with :meth:`RewardFunction.make_reward`.
 
@@ -47,12 +47,12 @@ class RewardFunction(ABC):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` and ``state.time_step`` in [s]).
+            Current simulation state (``state.time`` and ``state.time_step`` in `s`).
 
         Returns
         -------
         float
-            The computed reward value [-] (or [EUR] for the cost-based rewards).
+            The computed reward value `-` (or `EUR` for the cost-based rewards).
         """
         pass
 
@@ -173,12 +173,12 @@ class CompositeReward(RewardFunction):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state (``state.time`` and ``state.time_step`` in [s]).
+            Current simulation state (``state.time`` and ``state.time_step`` in `s`).
 
         Returns
         -------
         float
-            Sum of all component reward values [-] (or [EUR] if cost-based).
+            Sum of all component reward values `-` (or `EUR` if cost-based).
         """
         return sum(r.compute(state) for r in self.rewards)
     
@@ -211,15 +211,15 @@ class TemperatureTrackingReward(RewardFunction):
     """Reward for tracking a target temperature.
 
     Reward = ``-weight * (T_measured - T_target)**2``: negative and proportional
-    to the squared temperature error. Temperatures are handled in [K]; the reward
-    has units of [K^2] scaled by the dimensionless ``weight``.
+    to the squared temperature error. Temperatures are handled in `K`; the reward
+    has units of `K^2` scaled by the dimensionless ``weight``.
 
     Attributes
     ----------
     target : float
-        Target temperature in [K] (converted from °C via ``C2K``).
+        Target temperature in `K` (converted from °C via ``C2K``).
     weight : float
-        Dimensionless penalty weight [-].
+        Dimensionless penalty weight `-`.
     sensor_name : str
         Name of the temperature sensor to monitor.
     sensor : Sensor
@@ -232,11 +232,11 @@ class TemperatureTrackingReward(RewardFunction):
         ----------
         sensor_name : str
             Name of the temperature sensor in the environment; its measurement is
-            in [K].
+            in `K`.
         target : float
-            Target temperature [°C], converted internally to [K] via ``C2K``.
+            Target temperature `°C`, converted internally to `K` via ``C2K``.
         weight : float, optional
-            Dimensionless penalty weight [-]. Defaults to 1.0.
+            Dimensionless penalty weight `-`. Defaults to 1.0.
         """
         self.target = C2K(target)
         self.weight = weight
@@ -256,7 +256,7 @@ class TemperatureTrackingReward(RewardFunction):
     def compute(self, state: SimulationState) -> float:
         """Compute the temperature-tracking reward.
 
-        Reward = ``-weight * (T_measured [K] - target [K])**2``.
+        Reward = ``-weight * (T_measured `K` - target `K`)**2``.
 
         Parameters
         ----------
@@ -277,18 +277,18 @@ class TemperatureMinMaxReward(RewardFunction):
 
     Zero while the measured temperature is inside the band; otherwise negative
     and proportional to the squared violation. The reward is multiplied by
-    ``time_step / 3600`` (time step in [s] converted to [h]) so that it scales like
+    ``time_step / 3600`` (time step in `s` converted to `h`) so that it scales like
     an energy term and the balance between rewards does not depend on the
     simulation time step.
 
     Attributes
     ----------
     min_temp : float
-        Lower allowed temperature in [K] (converted from °C via ``C2K``).
+        Lower allowed temperature in `K` (converted from °C via ``C2K``).
     max_temp : float
-        Upper allowed temperature in [K] (converted from °C via ``C2K``).
+        Upper allowed temperature in `K` (converted from °C via ``C2K``).
     weight : float
-        Dimensionless penalty weight [-].
+        Dimensionless penalty weight `-`.
     sensor_name : str
         Name of the temperature sensor to monitor.
     sensor : Sensor
@@ -300,13 +300,13 @@ class TemperatureMinMaxReward(RewardFunction):
         ----------
         sensor_name : str
             Name of the temperature sensor in the environment; its measurement is
-            in [K].
+            in `K`.
         min_temp : float
-            Minimum allowed temperature [°C], converted internally to [K] via ``C2K``.
+            Minimum allowed temperature `°C`, converted internally to `K` via ``C2K``.
         max_temp : float
-            Maximum allowed temperature [°C], converted internally to [K] via ``C2K``.
+            Maximum allowed temperature `°C`, converted internally to `K` via ``C2K``.
         weight : float, optional
-            Dimensionless penalty weight [-]. Defaults to 1.0.
+            Dimensionless penalty weight `-`. Defaults to 1.0.
         """
         self.min_temp = C2K(min_temp)
         self.max_temp = C2K(max_temp)
@@ -328,13 +328,13 @@ class TemperatureMinMaxReward(RewardFunction):
         """Compute the min/max band reward.
 
         Reward = ``-weight * time_step/3600 * (max(T - max_temp, 0) + max(min_temp - T, 0))**2``
-        with ``T`` in [K] and ``time_step`` in [s] (the factor ``time_step/3600``
-        converts the time step to [h]).
+        with ``T`` in `K` and ``time_step`` in `s` (the factor ``time_step/3600``
+        converts the time step to `h`).
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state; ``state.time_step`` in [s].
+            Current simulation state; ``state.time_step`` in `s`.
 
         Returns
         -------
@@ -351,18 +351,18 @@ class ComponentCostReward(RewardFunction):
     """Reward penalizing the operating cost of one controlled component.
 
     Reward = ``-weight * energy_cost_per_kWh * default_power_kW * action_value * time_step/3600``
-    (in [EUR] per step), where ``action_value`` is the component's entry of the
+    (in `EUR` per step), where ``action_value`` is the component's entry of the
     controller's ``last_action`` (dimensionless, e.g. 0/1 or a fraction of the
     nominal power). Returns 0 while no action has been taken yet.
 
     Attributes
     ----------
     default_power_kW : float
-        Default (nominal) power rating of the component [kW].
+        Default (nominal) power rating of the component `kW`.
     energy_cost_per_kWh : float
-        Energy price [EUR/kWh].
+        Energy price `EUR/kWh`.
     weight : float
-        Dimensionless penalty weight [-].
+        Dimensionless penalty weight `-`.
     controller_name : str
         Name of the controller managing the component.
     controlled_component_name : str
@@ -378,16 +378,16 @@ class ComponentCostReward(RewardFunction):
         Parameters
         ----------
         default_power_kW : float
-            Default (nominal) power rating of the controlled component [kW].
+            Default (nominal) power rating of the controlled component `kW`.
         energy_cost_per_kWh : float
-            Price of the energy used by the component [EUR/kWh].
+            Price of the energy used by the component `EUR/kWh`.
         controller_name : str
             Name of the controller in the environment whose ``last_action`` is read.
         controlled_component_name : str
             Name of the controlled component; selects the entry of ``last_action``
             used in the reward.
         weight : float, optional
-            Dimensionless penalty weight [-]. Defaults to 1.
+            Dimensionless penalty weight `-`. Defaults to 1.
         """
         self.default_power_kW = default_power_kW
         self.energy_cost_per_kWh = energy_cost_per_kWh
@@ -409,19 +409,19 @@ class ComponentCostReward(RewardFunction):
     def compute(self, state: SimulationState) -> float:
         """Compute the component operating-cost reward.
 
-        Reward = ``-weight * energy_cost_per_kWh [EUR/kWh] * default_power_kW [kW]
-        * action_value [-] * time_step [s] / 3600``, i.e. [EUR] for the step
+        Reward = ``-weight * energy_cost_per_kWh `EUR/kWh` * default_power_kW `kW`
+        * action_value `-` * time_step `s` / 3600``, i.e. `EUR` for the step
         (kW * h = kWh). Returns 0 if the controller has not taken any action yet.
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state; ``state.time_step`` in [s].
+            Current simulation state; ``state.time_step`` in `s`.
 
         Returns
         -------
         float
-            Reward value in [EUR], <= 0.
+            Reward value in `EUR`, <= 0.
         """
         if self.controller.last_action is None:
             return 0
@@ -436,7 +436,7 @@ class EnergyCostReward(RewardFunction):
     For each cost component, the energy exchange measured by its power sensor is
     charged at the component's purchase price when positive (energy bought /
     entering the component) and credited at the feed-in revenue when negative
-    (energy sold). Reward = ``-total_cost`` in [EUR] per step.
+    (energy sold). Reward = ``-total_cost`` in `EUR` per step.
 
     Attributes
     ----------
@@ -455,13 +455,13 @@ class EnergyCostReward(RewardFunction):
         Parameters
         ----------
         cost_components : List[Dict[str, Any]]
-            List of cost component specifications [-]. Each dict must contain:
+            List of cost component specifications `-`. Each dict must contain:
 
             - ``'component'`` : str -- name of a component exposing
               ``cost_of_energy_purchased`` and ``value_of_energy_sold`` (e.g. an
-              ``ElectricityGrid``), with prices in [EUR/kWh].
+              ``ElectricityGrid``), with prices in `EUR/kWh`.
             - ``'sensor'`` : str -- name of a power sensor on that component
-              measuring the energy exchange in [kW]; positive = purchase (energy
+              measuring the energy exchange in `kW`; positive = purchase (energy
               entering the component), negative = feed-in (energy sold).
 
             Example: ``[{'component': 'electric_grid', 'sensor': 'grid_power_sensor'}]``
@@ -488,7 +488,7 @@ class EnergyCostReward(RewardFunction):
             Initialization context; sensors are taken from
             ``ctx.environment.sensors``, prices from
             ``ctx.environment.components[...].cost_of_energy_purchased`` and
-            ``ctx.environment.components[...].value_of_energy_sold`` [EUR/kWh].
+            ``ctx.environment.components[...].value_of_energy_sold`` `EUR/kWh`.
         """
         self.cost_components = []
         for comp in self.cost_components_raw:
@@ -501,19 +501,19 @@ class EnergyCostReward(RewardFunction):
     def compute(self, state: SimulationState) -> float:
         """Compute the total energy-cost reward.
 
-        For each component: ``energy_exchange [kW] * price [EUR/kWh] * time_step [s] / 3600``
-        (kW * h = kWh, so each term is in [EUR]); purchases (positive exchange) use
+        For each component: ``energy_exchange `kW` * price `EUR/kWh` * time_step `s` / 3600``
+        (kW * h = kWh, so each term is in `EUR`); purchases (positive exchange) use
         ``purchase_cost``, feed-in (negative exchange) uses ``feed_in_revenue``.
 
         Parameters
         ----------
         state : SimulationState
-            Current simulation state; ``state.time_step`` in [s].
+            Current simulation state; ``state.time_step`` in `s`.
 
         Returns
         -------
         float
-            Reward = ``-total_cost`` in [EUR], <= 0 for net purchases.
+            Reward = ``-total_cost`` in `EUR`, <= 0 for net purchases.
         """
         total_cost = 0.0
         for comp in self.cost_components:

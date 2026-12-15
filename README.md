@@ -4,6 +4,8 @@ Energy System Control is a Python library for modelling and simulating small ene
 
 The model is assembled from components connected through typed ports. A simulation can include demands, generators, storage units, heat pumps, inverters, grids, sensors, controllers, predictors, and external time-series data.
 
+For a more extensive documentation, please visit the [documentation](https://francescobaldi86.github.io/EnergySystemControl/).
+
 ## What it provides
 
 - Component-based modelling of thermal, electrical, and fluid systems.

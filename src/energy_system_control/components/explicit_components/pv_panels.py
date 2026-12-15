@@ -36,10 +36,10 @@ class PVpanel(Producer):
     PV panel producing electricity from a power time series.
 
     The port is an ElectricPort ('electricity' layer). At each step the flow
-    is set to flows['electricity'] = -ts.data[state.time_id] [kW], i.e.
+    is set to flows['electricity'] = -ts.data[state.time_id] `kW`, i.e.
     negative because the generated electricity leaves the component. The time
     series must have var_type='power'; at resampling, units not starting with
-    'k' (e.g. 'W', 'MW') are converted to [kW].
+    'k' (e.g. 'W', 'MW') are converted to `kW`.
     """
     ts: TimeSeriesData
     def __init__(self, name: str, ts: TimeSeriesData):
@@ -51,7 +51,7 @@ class PVpanel(Producer):
             '<name>_electricity_port'.
         ts : TimeSeriesData
             Power production time series (var_type='power'), with var_unit
-            'W' or 'kW' (converted to [kW] at resampling) and a
+            'W' or 'kW' (converted to `kW` at resampling) and a
             time_alignment ('datetime', 'yearly' or 'daily').
         """
         super().__init__(name, 'electricity')
@@ -60,7 +60,7 @@ class PVpanel(Producer):
     def step(self, state: SimulationState, action = None):
         """
         Write the generated power of the current step: flows['electricity'] =
-        -ts.data[state.time_id] [kW] (negative = leaving the component).
+        -ts.data[state.time_id] `kW` (negative = leaving the component).
         action is not used.
         """
         self.ports[self.port_name].flows['electricity'] = -self.ts.data[state.time_id]
@@ -73,9 +73,9 @@ class PVpanel(Producer):
         Parameters
         ----------
         time_step_h : float
-            Simulation time step [h].
+            Simulation time step `h`.
         simulation_end_h : float
-            End of the simulation [h] (used to repeat/trim the input data).
+            End of the simulation `h` (used to repeat/trim the input data).
         simulation_start_datetime : datetime | None, optional
             Start datetime of the simulation, used for time alignment.
             Defaults to None.
@@ -115,10 +115,10 @@ class PVpanelFromData(PVpanel):
     skipfooter : int, optional
         Number of rows to skip at the end of the data file. Defaults to 0.
     var_unit : Literal['kW', 'W'], optional
-        Unit of the power data in the data file [W or kW]; converted to [kW]
+        Unit of the power data in the data file [W or kW]; converted to `kW`
         at resampling. Defaults to 'W'.
     rescale_factor : float | None, optional
-        Dimensionless factor [-] multiplying the power data; applied only if
+        Dimensionless factor `-` multiplying the power data; applied only if
         not None. Defaults to None.
     """
     def __init__(self, 
@@ -161,7 +161,7 @@ class PVpanelFromPVGISData(PVpanelFromData):
     filename : str
         Name of the PVGIS CSV file.
     rescale_factor : float | None, optional
-        Dimensionless factor [-] multiplying the power data. Defaults to
+        Dimensionless factor `-` multiplying the power data. Defaults to
         None.
     time_alignment : TimeAlignment, optional
         How the data timestamps are aligned to the simulation start:
@@ -176,7 +176,7 @@ class PVpanelFromPVGIS(PVpanel):
     PV panel whose power time series is retrieved online from the PVGIS API
     (v5.3 seriescalc, hourly AC power 'P' in [W]) for the given location and
     years, then stored in a TimeSeriesData with var_type='power', var_unit='W'
-    (converted to [kW] at resampling).
+    (converted to `kW` at resampling).
     """
     def __init__(self, name: str, installed_power: float, latitude: float, longitude: float, tilt: float, azimuth: float, loss: float = 14, years: list[int] = [2023], time_alignment: TimeAlignment = 'yearly'):
         """
@@ -187,20 +187,20 @@ class PVpanelFromPVGIS(PVpanel):
         name : str
             Name of the PV panel.
         installed_power : float
-            Installed peak power of the PV system [kW] (PVGIS 'peakpower',
+            Installed peak power of the PV system `kW` (PVGIS 'peakpower',
             in kWp).
         latitude : float
-            Latitude [deg], south is negative.
+            Latitude `deg`, south is negative.
         longitude : float
-            Longitude [deg], west is negative.
+            Longitude `deg`, west is negative.
         tilt : float
-            Inclination angle [deg] from the horizontal plane of the (fixed)
+            Inclination angle `deg` from the horizontal plane of the (fixed)
             PV system ("angle" on PVGIS).
         azimuth : float
-            Orientation (azimuth) angle [deg] of the (fixed) PV system,
+            Orientation (azimuth) angle `deg` of the (fixed) PV system,
             0=south, 90=west, -90=east ("aspect" on PVGIS).
         loss : float, optional
-            System losses [%] applied by PVGIS to the raw electric power
+            System losses `%` applied by PVGIS to the raw electric power
             generated. Defaults to 14.
         years : list[int], optional
             Years to be loaded from PVGIS; the first and last entries are
@@ -262,13 +262,13 @@ class PVpanelFromIrradiation(PVpanel):
 
     At each step the solar zenith and azimuth are computed with pvlib for the
     panel location at the current simulation datetime; the plane-of-array
-    irradiance is POA = DNI*cos(theta) + DHI*(1+cos(tilt))/2 [W/m^2], with DNI
-    and DHI the direct and diffuse irradiation [W/m^2] from the environmental
+    irradiance is POA = DNI*cos(theta) + DHI*(1+cos(tilt))/2 `W/m^2`, with DNI
+    and DHI the direct and diffuse irradiation `W/m^2` from the environmental
     data and theta the angle of incidence (negative projections clipped to
-    zero). The DC power is then P = POA/1000 * installed_power [kW], i.e. a
+    zero). The DC power is then P = POA/1000 * installed_power `kW`, i.e. a
     linear scaling with respect to the standard test condition 1000 W/m^2 (no
     temperature or performance-ratio derating). The flow is written as
-    flows['electricity'] = -P [kW] (negative = leaving the component). No
+    flows['electricity'] = -P `kW` (negative = leaving the component). No
     external time series is used (ts is None).
     """
 
@@ -279,17 +279,17 @@ class PVpanelFromIrradiation(PVpanel):
         name : str
             Name of the PV panel.
         tilt : float
-            Tilt angle of the panel [deg] from the horizontal (0 = horizontal).
+            Tilt angle of the panel `deg` from the horizontal (0 = horizontal).
         azimuth : float
-            Azimuth angle of the panel [deg] (0 = south, 90 = west,
+            Azimuth angle of the panel `deg` (0 = south, 90 = west,
             -90 = east).
         installed_power : float
             Installed nominal power of the panel at standard test conditions
-            (1000 W/m^2) [kW].
+            (1000 W/m^2) `kW`.
         latitude : float
-            Latitude of the panel location [deg], north positive.
+            Latitude of the panel location `deg`, north positive.
         longitude : float
-            Longitude of the panel location [deg], east positive.
+            Longitude of the panel location `deg`, east positive.
         """
         super().__init__(name, ts=None)  # no external time series
         self.tilt_deg = tilt
@@ -329,9 +329,9 @@ class PVpanelFromIrradiation(PVpanel):
         Compute the PV power from irradiation and write it on the port.
 
         Uses state.environmental_data.direct_irradiation and
-        diffuse_irradiation [W/m^2] and the solar position at
-        state.simulation_start_datetime + state.time [s]. Writes
-        flows['electricity'] = -power_output [kW] (negative = leaving the
+        diffuse_irradiation `W/m^2` and the solar position at
+        state.simulation_start_datetime + state.time `s`. Writes
+        flows['electricity'] = -power_output `kW` (negative = leaving the
         component). action is not used.
         """
         env_data = state.environmental_data

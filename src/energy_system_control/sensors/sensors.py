@@ -3,9 +3,9 @@
 A sensor is measured once per time step by the simulator and exposes the
 result through ``get_measurement()``, where controllers and predictors can
 read it.  Measured quantities follow the package unit conventions: SI units
-internally, except power and energy which are in [kW] and [kJ]; therefore
-temperatures are in [K], powers in [kW], and dimensionless quantities (SOC,
-ratios) in [-].  Port flows are positive when they enter the component that
+internally, except power and energy which are in `kW` and `kJ`; therefore
+temperatures are in `K`, powers in `kW`, and dimensionless quantities (SOC,
+ratios) in `-`.  Port flows are positive when they enter the component that
 owns the port and negative when they leave it.
 
 Main classes:
@@ -15,13 +15,13 @@ Main classes:
   read a port or a component.
 - :class:`FlowTemperatureSensor`, :class:`PowerSensor`,
   :class:`ElectricPowerSensor`, :class:`HeatPowerSensor` -- port-based
-  measurements (temperature in [K], power in [kW]).
+  measurements (temperature in `K`, power in `kW`).
 - :class:`SOCSensor`, :class:`TankTemperatureSensor`,
-  :class:`HotWaterDemandSensor` -- component-based measurements ([-], [K],
-  [kW]).
+  :class:`HotWaterDemandSensor` -- component-based measurements (`-`, `K`,
+  `kW`).
 - :class:`SensorWithMemory` -- rolling time window of another sensor's output.
 - :class:`DemandRatioSensor`, :class:`HotWaterDemandRatioSensor` -- cumulative
-  daily energy demand relative to a reference daily consumption, [-].
+  daily energy demand relative to a reference daily consumption, `-`.
 """
 
 from energy_system_control.components.storage_units.thermal_storage import HotWaterStorage, MultiNodeHotWaterTank
@@ -42,8 +42,8 @@ class Sensor(ABC):
     where controllers and predictors can access it via :meth:`get_measurement`.
 
     Subclasses must implement :meth:`measure`.  The unit of the measurement is
-    determined by the subclass and is documented on each subclass (e.g. [K]
-    for temperatures, [kW] for power, [-] for SOC and demand ratios).
+    determined by the subclass and is documented on each subclass (e.g. `K`
+    for temperatures, `kW` for power, `-` for SOC and demand ratios).
     """
 
     name: str
@@ -64,7 +64,7 @@ class Sensor(ABC):
         -------
         float | np.ndarray | None
             ``self.current_measurement``, in the unit of the concrete sensor
-            ([K] for temperatures, [kW] for power, [-] for SOC/ratios, or an
+            (`K` for temperatures, `kW` for power, `-` for SOC/ratios, or an
             array of such values for :class:`SensorWithMemory`).
         """
         return self.current_measurement
@@ -93,10 +93,10 @@ class Sensor(ABC):
             ``resolve_component`` / ``resolve_sensor`` helpers.
         state : SimulationState
             Current simulation state: ``state.time`` and ``state.time_step``
-            are the elapsed simulation time and the step length in [s],
+            are the elapsed simulation time and the step length in `s`,
             ``state.time_id`` is the step index, ``state.simulation_start_datetime``
             the optional calendar start, and ``state.environmental_data`` holds
-            e.g. the cold-water temperature in [K].
+            e.g. the cold-water temperature in `K`.
         """
         pass
 
@@ -197,7 +197,7 @@ class ComponentSensor(Sensor):
 class FlowTemperatureSensor(PortSensor):
     """Sensor that measures the temperature of the fluid flowing through a port.
 
-    ``get_measurement()`` returns the port temperature ``port.T`` in [K].
+    ``get_measurement()`` returns the port temperature ``port.T`` in `K`.
     """
 
     def measure(self, environment, state):
@@ -206,7 +206,7 @@ class FlowTemperatureSensor(PortSensor):
         Returns
         -------
         float
-            Flow temperature of the port in [K].
+            Flow temperature of the port in `K`.
         """
         self.current_measurement = self._get_port(environment).T
         return self.current_measurement
@@ -216,10 +216,10 @@ class PowerSensor(PortSensor):
     """Sensor that measures the power flow at a specific port.
 
     ``get_measurement()`` returns the port flow ``port.flows[flow_type]`` in
-    [kW].  Sign convention: the measured power is positive when the flow
+    `kW`.  Sign convention: the measured power is positive when the flow
     enters the component that owns the port, negative when it leaves it.
     At the very first time step (``state.time_id == 0``) no flow has been
-    computed yet, so the measurement is defined as 0.0 [kW].
+    computed yet, so the measurement is defined as 0.0 `kW`.
     """
     flow_type: str
     def __init__(self, name, port_name, flow_type, scale_factor: float = 1.0):
@@ -233,9 +233,9 @@ class PowerSensor(PortSensor):
             string, a (component, role) tuple, or a single-port component.
         flow_type : str
             The flow layer to measure (e.g. 'electricity', 'heat'); the value
-            is read from ``port.flows[flow_type]`` in [kW].
+            is read from ``port.flows[flow_type]`` in `kW`.
         scale_factor : float, optional
-            Dimensionless scaling factor [-], stored on the sensor for
+            Dimensionless scaling factor `-`, stored on the sensor for
             downstream use; it is not applied inside :meth:`measure`.
             Defaults to 1.0.
         """
@@ -249,8 +249,8 @@ class PowerSensor(PortSensor):
         Returns
         -------
         float
-            Power flow in [kW], positive when entering the component that owns
-            the port; 0.0 [kW] at the first time step (``state.time_id == 0``).
+            Power flow in `kW`, positive when entering the component that owns
+            the port; 0.0 `kW` at the first time step (``state.time_id == 0``).
         """
         if state.time_id == 0:
             self.current_measurement = 0.0  # The first power measurement is always 0
@@ -262,7 +262,7 @@ class PowerSensor(PortSensor):
 class ElectricPowerSensor(PowerSensor):
     """Power sensor fixed to the ``'electricity'`` flow layer.
 
-    ``get_measurement()`` returns the electrical power at the port in [kW],
+    ``get_measurement()`` returns the electrical power at the port in `kW`,
     positive when it enters the component that owns the port.
     """
     def __init__(self, name: str, port_name):
@@ -272,14 +272,14 @@ class ElectricPowerSensor(PowerSensor):
         name : str
             Name of the sensor.
         port_name : Port | str | tuple | Component
-            The port whose 'electricity' flow is measured, in [kW].
+            The port whose 'electricity' flow is measured, in `kW`.
         """
         super().__init__(name, port_name, 'electricity')
 
 class HeatPowerSensor(PowerSensor):
     """Power sensor fixed to the ``'heat'`` flow layer.
 
-    ``get_measurement()`` returns the heat power at the port in [kW],
+    ``get_measurement()`` returns the heat power at the port in `kW`,
     positive when it enters the component that owns the port.
     """
     def __init__(self, name: str, port_name):
@@ -289,14 +289,14 @@ class HeatPowerSensor(PowerSensor):
         name : str
             Name of the sensor.
         port_name : Port | str | tuple | Component
-            The port whose 'heat' flow is measured, in [kW].
+            The port whose 'heat' flow is measured, in `kW`.
         """
         super().__init__(name, port_name, 'heat')
     
 class SOCSensor(ComponentSensor):
     """Sensor that measures the state of charge (SOC) of a storage component.
 
-    ``get_measurement()`` returns ``component.SOC``, dimensionless [-],
+    ``get_measurement()`` returns ``component.SOC``, dimensionless `-`,
     typically in the range [0, 1].
     """
 
@@ -306,7 +306,7 @@ class SOCSensor(ComponentSensor):
         Returns
         -------
         float
-            State of charge, dimensionless [-] (typically 0 to 1).
+            State of charge, dimensionless `-` (typically 0 to 1).
         """
         self.current_measurement = self._get_component(environment).SOC
         return self.current_measurement
@@ -319,7 +319,7 @@ class TankTemperatureSensor(ComponentSensor):
     to ``sensor_height`` is returned; for a plain :class:`HotWaterStorage` the
     (uniform) tank temperature ``component.temperature`` is returned.
 
-    ``get_measurement()`` returns the temperature in [K].
+    ``get_measurement()`` returns the temperature in `K`.
     """
     sensor_height: float
     sensor_height_id: int
@@ -333,7 +333,7 @@ class TankTemperatureSensor(ComponentSensor):
             The hot-water storage component to measure (name or object); it
             must be a :class:`HotWaterStorage` or :class:`MultiNodeHotWaterTank`.
         sensor_height : float, optional
-            Height of the sensor above the tank bottom, in [m]. Only used for
+            Height of the sensor above the tank bottom, in `m`. Only used for
             :class:`MultiNodeHotWaterTank`, where the layer containing this
             height is read. Defaults to None, which selects the middle layer
             (``number_of_layers // 2 - 1``).
@@ -349,7 +349,7 @@ class TankTemperatureSensor(ComponentSensor):
         Returns
         -------
         float
-            Water temperature in [K].
+            Water temperature in `K`.
         """
         component = self._get_component(environment)
         if isinstance(component, MultiNodeHotWaterTank):
@@ -370,18 +370,18 @@ class HotWaterDemandSensor(ComponentSensor):
 
     This sensor reads the mass flow and the temperature difference between the
     hot water supplied to the demand and the cold water return, and returns the
-    net power in [kW]:
+    net power in `kW`:
 
-    Q_net [kW] = mdot [kg/s] * cp [kJ/(kg*K)] * (T_hot [K] - T_cold [K])
+    Q_net `kW` = mdot `kg/s` * cp [kJ/(kg*K)] * (T_hot `K` - T_cold `K`)
 
     where ``mdot`` is the mass flow at the demand's fluid port
-    (``port.flows['mass']`` in [kg/s], positive when hot water enters the
-    demand), ``T_hot = port.T`` is the supply temperature in [K] and
+    (``port.flows['mass']`` in `kg/s`, positive when hot water enters the
+    demand), ``T_hot = port.T`` is the supply temperature in `K` and
     ``T_cold = state.environmental_data.temperature_cold_water`` is the cold
-    water temperature in [K].  If either temperature is not set yet, the
-    measurement is 0.0 [kW].
+    water temperature in `K`.  If either temperature is not set yet, the
+    measurement is 0.0 `kW`.
 
-    ``get_measurement()`` returns the net heat power in [kW], positive when the
+    ``get_measurement()`` returns the net heat power in `kW`, positive when the
     demand consumes heat.
 
     Parameters
@@ -422,8 +422,8 @@ class HotWaterDemandSensor(ComponentSensor):
         Returns
         -------
         float
-            Net heat power in [kW] (mdot [kg/s] * cp [kJ/(kg*K)] *
-            (T_hot - T_cold) [K]); 0.0 [kW] if a temperature is not set yet.
+            Net heat power in `kW` (mdot `kg/s` * cp [kJ/(kg*K)] *
+            (T_hot - T_cold) `K`); 0.0 `kW` if a temperature is not set yet.
         """
         from energy_system_control.constants import WATER
 
@@ -454,7 +454,7 @@ class SensorWithMemory(Sensor):
     A sensor that wraps another sensor and maintains a rolling buffer of its measurements.
 
     This sensor reads values from a source sensor and stores them as
-    ``(time, value)`` pairs -- with ``time`` in [s], the unit of ``state.time`` --
+    ``(time, value)`` pairs -- with ``time`` in `s`, the unit of ``state.time`` --
     for a specified time window.  The stored measurements are linearly
     resampled (``np.interp``) to a fixed number of values when accessed.
 
@@ -467,13 +467,13 @@ class SensorWithMemory(Sensor):
         ``environment.sensors``.
     lookback_time : float
         How far back in time to store measurements, in the same time unit as
-        ``state.time``, i.e. seconds of elapsed simulation time [s] (e.g.
+        ``state.time``, i.e. seconds of elapsed simulation time `s` (e.g.
         ``lookback_time=43200`` stores 12 hours of data). Must be positive.
         Note: an inline comment in the source labels this parameter "in
-        hours", but ``state.time`` is elapsed simulation time in [s], so the
-        cutoff comparison is effectively performed in [s].
+        hours", but ``state.time`` is elapsed simulation time in `s`, so the
+        cutoff comparison is effectively performed in `s`.
     n_samples : int
-        Number of values [-] to return in the ``current_measurement``
+        Number of values `-` to return in the ``current_measurement``
         attribute; the stored measurements are resampled to this size.
         Must be positive.
 
@@ -519,7 +519,7 @@ class SensorWithMemory(Sensor):
         Returns
         -------
         int
-            ``self.n_samples`` [-].
+            ``self.n_samples`` `-`.
         """
         return self.n_samples
 
@@ -602,9 +602,9 @@ class DemandRatioSensor(Sensor):
     consumption value.
 
     The sensor wraps another *source sensor* (e.g. a ``PowerSensor``) that
-    reports instantaneous power in [kW].  On each ``measure()`` call the source
-    power is integrated over the time step (power [kW] * ``state.time_step``
-    [s] / 3600) to obtain energy in [kWh], which is accumulated per calendar
+    reports instantaneous power in `kW`.  On each ``measure()`` call the source
+    power is integrated over the time step (power `kW` * ``state.time_step``
+    `s` / 3600) to obtain energy in `kWh`, which is accumulated per calendar
     day (the day index is derived from ``state.simulation_start_datetime``, or
     from ``state.time`` // 86400 if no start datetime is set).
 
@@ -629,15 +629,15 @@ class DemandRatioSensor(Sensor):
 
         Defaults to 'custom'.
     reference_value_kWh : float, optional
-        Fixed reference daily consumption in [kWh]. Required (and must be
+        Fixed reference daily consumption in `kWh`. Required (and must be
         positive) when ``reference_mode='custom'``. Defaults to None.
 
     Attributes
     ----------
     current_measurement : float
-        The demand ratio, dimensionless [-] (typically 0-1+): cumulative
-        energy of the current calendar day [kWh] divided by the reference
-        daily consumption [kWh].
+        The demand ratio, dimensionless `-` (typically 0-1+): cumulative
+        energy of the current calendar day `kWh` divided by the reference
+        daily consumption `kWh`.
     """
 
     reference_mode: Literal['custom', 'previous_day', 'past_average']
@@ -719,9 +719,9 @@ class DemandRatioSensor(Sensor):
         Returns
         -------
         float
-            Demand ratio, dimensionless [-]: cumulative energy consumed in the
-            current calendar day [kWh] divided by the reference daily
-            consumption [kWh].
+            Demand ratio, dimensionless `-`: cumulative energy consumed in the
+            current calendar day `kWh` divided by the reference daily
+            consumption `kWh`.
         """
         source_sensor = self._get_source_sensor(environment)
         power_kW = source_sensor.get_measurement()
@@ -772,16 +772,16 @@ class HotWaterDemandRatioSensor(DemandRatioSensor):
     name : str
         Name of the sensor.
     source_sensor_name : str | Sensor
-        Name (or object) of a heat-demand sensor whose power in [kW] is
+        Name (or object) of a heat-demand sensor whose power in `kW` is
         integrated; must be a ``HotWaterDemandSensor`` or ``HeatPowerSensor``.
     reference_mode : {'custom', 'iea', 'previous_day', 'past_average'}
         How the reference daily consumption is determined.  In addition to the
         three modes of the generic sensor, ``'iea'`` reads
         ``DHW_profiles_IEA.csv`` and sums the column for ``iea_profile``
-        (each row is a 15-minute slot in [kWh], so the column sum is the daily
-        total in [kWh]).  Defaults to 'custom'.
+        (each row is a 15-minute slot in `kWh`, so the column sum is the daily
+        total in `kWh`).  Defaults to 'custom'.
     reference_value_kWh : float, optional
-        Fixed reference daily consumption in [kWh] (required, and must be
+        Fixed reference daily consumption in `kWh` (required, and must be
         positive, for ``'custom'``). Defaults to None.
     iea_profile : str, optional
         IEA profile label, one of ``'S'``, ``'M'``, ``'L'``.  Required for
@@ -790,9 +790,9 @@ class HotWaterDemandRatioSensor(DemandRatioSensor):
     Attributes
     ----------
     current_measurement : float
-        The demand ratio, dimensionless [-] (typically 0-1+): cumulative
-        energy of the current calendar day [kWh] divided by the reference
-        daily consumption [kWh].
+        The demand ratio, dimensionless `-` (typically 0-1+): cumulative
+        energy of the current calendar day `kWh` divided by the reference
+        daily consumption `kWh`.
     """
 
     reference_mode: Literal['custom', 'iea', 'previous_day', 'past_average']

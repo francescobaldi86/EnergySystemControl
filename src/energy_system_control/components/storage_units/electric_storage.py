@@ -14,9 +14,9 @@ class BatteryPack(StorageUnit):
     """
     Simple electric battery pack.
 
-    The stored energy is E = SOC * max_capacity, with max_capacity [kJ] obtained from
-    the user-provided capacity [kWh] multiplying by 3600, and SOC dimensionless [-].
-    The single port '<name>_electricity_port' carries the 'electricity' flow [kW]:
+    The stored energy is E = SOC * max_capacity, with max_capacity `kJ` obtained from
+    the user-provided capacity `kWh` multiplying by 3600, and SOC dimensionless `-`.
+    The single port '<name>_electricity_port' carries the 'electricity' flow `kW`:
     positive when power enters the component (charging), negative when it leaves
     (discharging).
     """
@@ -29,9 +29,9 @@ class BatteryPack(StorageUnit):
         """
         Model of a simple electric battery pack.
 
-        The stored energy is E = SOC * max_capacity [kJ], with max_capacity obtained
-        from the user-provided capacity [kWh] multiplying by 3600. SOC is dimensionless
-        [-]. Sign convention: a positive 'electricity' flow [kW] on the port (power
+        The stored energy is E = SOC * max_capacity `kJ`, with max_capacity obtained
+        from the user-provided capacity `kWh` multiplying by 3600. SOC is dimensionless
+        `-`. Sign convention: a positive 'electricity' flow `kW` on the port (power
         entering the component) charges the battery, a negative flow discharges it.
 
         Parameters
@@ -39,10 +39,10 @@ class BatteryPack(StorageUnit):
         name : str
             Name of the component.
         capacity : float
-            Design maximum energy capacity of the battery [kWh]; converted internally
-            to [kJ] multiplying by 3600 (stored in max_capacity).
+            Design maximum energy capacity of the battery `kWh`; converted internally
+            to `kJ` multiplying by 3600 (stored in max_capacity).
         SOC_0 : float, optional
-            Battery state of charge [-] at simulation start. Defaults to 0.5.
+            Battery state of charge `-` at simulation start. Defaults to 0.5.
         self_discharge_rate : float, optional
             Battery self-discharge rate [1/h], i.e. the fraction of the current charge
             lost per hour; converted internally to [1/s] dividing by 3600.
@@ -75,7 +75,7 @@ class BatteryPack(StorageUnit):
 
     def initialize(self, ctx: InitContext):
         """
-        Initialize the battery at simulation start by setting SOC = SOC_0 [-].
+        Initialize the battery at simulation start by setting SOC = SOC_0 `-`.
 
         Parameters
         ----------
@@ -88,7 +88,7 @@ class BatteryPack(StorageUnit):
         """
         Update the state of charge over one time step.
 
-        SOC += electricity_flow [kW] * time_step [s] / max_capacity [kJ], minus the
+        SOC += electricity_flow `kW` * time_step `s` / max_capacity `kJ`, minus the
         self-discharge. Sign convention: a positive 'electricity' flow on the port
         (power entering the component) charges the battery, a negative flow discharges
         it. Only charging/discharging losses are considered (the losses are lumped in
@@ -97,7 +97,7 @@ class BatteryPack(StorageUnit):
         Parameters
         ----------
         state : SimulationState
-            Current simulation state; `state.time_step` is the time step [s].
+            Current simulation state; `state.time_step` is the time step `s`.
         action : optional
             Not used.
 
@@ -112,18 +112,18 @@ class BatteryPack(StorageUnit):
         self.SOC -= self.SOC * self.self_discharge_rate / 3600 * self.max_capacity * state.time_step # The self discharge is input in fraction of current capacity per hour
         
     def get_maximum_charge_power(self):
-        """Return the maximum charging power of the pack [kW] (attribute max_charging_power)."""
+        """Return the maximum charging power of the pack `kW` (attribute max_charging_power)."""
         return self.max_charging_power
     
     def get_maximum_discharge_power(self):
-        """Return the maximum discharging power of the pack [kW] (attribute max_discharging_power)."""
+        """Return the maximum discharging power of the pack `kW` (attribute max_discharging_power)."""
         return self.max_discharging_power
     
 
 class LithiumIonBatteryPack(BatteryPack):
     """
     Lithium-ion battery pack: a BatteryPack with minimum and maximum SOC bounds
-    (SOC_min, SOC_max [-]) used by the connected charger/controller to limit the
+    (SOC_min, SOC_max `-`) used by the connected charger/controller to limit the
     operating range of the battery.
     """
     SOC_min: float
@@ -135,14 +135,14 @@ class LithiumIonBatteryPack(BatteryPack):
         name : str
             Name of the component.
         capacity : float
-            Design maximum energy capacity of the battery [kWh]; converted internally
-            to [kJ] multiplying by 3600 (stored in max_capacity).
+            Design maximum energy capacity of the battery `kWh`; converted internally
+            to `kJ` multiplying by 3600 (stored in max_capacity).
         SOC_0 : float, optional
-            Battery state of charge [-] at simulation start. Defaults to 0.5.
+            Battery state of charge `-` at simulation start. Defaults to 0.5.
         SOC_min : float, optional
-            Minimum allowed state of charge [-] (lower operating bound). Defaults to 0.3.
+            Minimum allowed state of charge `-` (lower operating bound). Defaults to 0.3.
         SOC_max : float, optional
-            Maximum allowed state of charge [-] (upper operating bound). Defaults to 0.9.
+            Maximum allowed state of charge `-` (upper operating bound). Defaults to 0.9.
         self_discharge_rate : float, optional
             Battery self-discharge rate [1/h], i.e. the fraction of the current charge
             lost per hour; converted internally to [1/s] dividing by 3600.

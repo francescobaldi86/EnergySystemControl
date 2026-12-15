@@ -110,7 +110,7 @@ class ConstantPowerDemand(Demand):
         demand_type : str
             Type of the demand, one of DemandType ('electricity', 'fluid').
         power : float
-            Constant power of the demand [kW]. Since it is a demand, the
+            Constant power of the demand `kW`. Since it is a demand, the
             power is always negative (withdrawal from the system).
         **kwargs
             Additional arguments passed to Demand (uncertainty_model,
@@ -121,7 +121,7 @@ class ConstantPowerDemand(Demand):
     
     def step(self, state: SimulationState, action = None):
         """
-        Write the constant demand power on the port flow [kW]
+        Write the constant demand power on the port flow `kW`
         (uncertainty-perturbed). action is not used: demands are not
         controlled.
         """
@@ -135,8 +135,8 @@ class TimeSeriesDemand(Demand):
     The demand profile is stored in a TimeSeriesData object. At initialization
     the raw series is resampled to the simulation time grid (see
     resample_data) and multiplied by rescale_factor. For var_type='energy' the
-    resampled data are converted to a power [kW] (energy per interval divided
-    by the interval duration); for var_type='power' they are converted to [kW]
+    resampled data are converted to a power `kW` (energy per interval divided
+    by the interval duration); for var_type='power' they are converted to `kW`
     when the unit is not already 'k'-prefixed (e.g. 'W').
 
     demand_type can be left to None when the class attribute demand_type is
@@ -161,13 +161,13 @@ class TimeSeriesDemand(Demand):
             Time series of the demand: raw (pd.Series with DatetimeIndex),
             var_type (e.g. 'energy' or 'power'), var_unit (e.g. 'kWh', 'Wh',
             'kW', 'W') and time_alignment ('datetime', 'yearly' or 'daily').
-            After resampling, data is a power in [kW].
+            After resampling, data is a power in `kW`.
         demand_type : str | None, optional
             Type of the demand, one of DemandType ('electricity', 'fluid'). If
             None, the class attribute demand_type is used; a ValueError is
             raised if neither is set. Defaults to None.
         rescale_factor : float, optional
-            Dimensionless factor [-] multiplying the resampled data.
+            Dimensionless factor `-` multiplying the resampled data.
             Defaults to 1.0.
         uncertainty_model : UncertaintyModel, optional
             Model used to perturb the demand value at each step. Defaults to
@@ -228,7 +228,7 @@ class TimeSeriesDemand(Demand):
             Unit of the variable, compatible with var_type (e.g. 'kWh', 'Wh',
             'MWh' for energy; 'W', 'kW', 'MW' for power). Defaults to 'kWh'.
         rescale_factor : float, optional
-            Dimensionless factor [-] used to rescale the data. Defaults to 1.0.
+            Dimensionless factor `-` used to rescale the data. Defaults to 1.0.
         date_format : str | None, optional
             strftime format of the datetime index in the file (e.g.
             '%Y-%m-%d %H:%M:%S'). Defaults to None (pandas automatic parsing).
@@ -310,7 +310,7 @@ class TimeSeriesDemand(Demand):
             Unit of the variable, compatible with var_type (e.g. 'kWh', 'Wh',
             'MWh' for energy; 'W', 'kW', 'MW' for power). Defaults to 'kWh'.
         rescale_factor : float, optional
-            Dimensionless factor [-] used to rescale the data. Defaults to 1.0.
+            Dimensionless factor `-` used to rescale the data. Defaults to 1.0.
         **kwargs
             Additional arguments passed to TimeSeriesDemand (e.g.
             uncertainty_model, uncertainty_seed).
@@ -351,9 +351,9 @@ class TimeSeriesDemand(Demand):
         Parameters
         ----------
         time_step_h : float
-            Simulation time step [h].
+            Simulation time step `h`.
         simulation_end_h : float
-            End of the simulation [h] (used to repeat/trim the input data).
+            End of the simulation `h` (used to repeat/trim the input data).
         simulation_start_datetime : datetime
             Start datetime of the simulation, used for time alignment.
         """
@@ -393,10 +393,10 @@ class ElectricityDemand(TimeSeriesDemand):
             Name of the component.
         ts_data : TimeSeriesData
             Electricity demand time series; after resampling the data are a
-            power in [kW] (var_type='energy' in [kWh] is divided by the time
-            step duration; var_type='power' in [W] is converted to [kW]).
+            power in `kW` (var_type='energy' in `kWh` is divided by the time
+            step duration; var_type='power' in [W] is converted to `kW`).
         rescale_factor : float, optional
-            Dimensionless factor [-] multiplying the resampled data.
+            Dimensionless factor `-` multiplying the resampled data.
             Defaults to 1.0.
         **kwargs
             Additional arguments passed to TimeSeriesDemand (e.g.
@@ -412,7 +412,7 @@ class ElectricityDemand(TimeSeriesDemand):
     def step(self, state: SimulationState, action = None):
         """
         Write the electricity demand of the current time step on the port:
-        flows['electricity'] = ts.data[state.time_id] [kW] (positive =
+        flows['electricity'] = ts.data[state.time_id] `kW` (positive =
         entering the component). action is not used.
         """
         temp_kW = self.ts.data[state.time_id]  # This calculates the required power in kW (note: time step is in [s], read value in [kWh], hence the 3600)
@@ -425,7 +425,7 @@ class HotWaterDemand(TimeSeriesDemand):
 
     The demand_type is fixed to 'fluid' and the port is a FluidPort (layers
     'mass' and 'heat', with temperature T). At each step the required thermal
-    power [kW] is read from the time series and converted into a hot-water
+    power `kW` is read from the time series and converted into a hot-water
     mass flow, using the reference temperature T_ref and the cold-water
     temperature from the environmental data.
 
@@ -455,14 +455,14 @@ class HotWaterDemand(TimeSeriesDemand):
             Name of the component.
         ts_data : TimeSeriesData
             Hot water demand time series; after resampling the data are a
-            thermal power in [kW] (var_type='energy' in [kWh] is divided by
+            thermal power in `kW` (var_type='energy' in `kWh` is divided by
             the time step duration).
         reference_temperature : float, optional
-            Reference temperature of the delivered hot water [°C], converted
-            internally to kelvin via C2K (stored as self.T_ref [K]).
+            Reference temperature of the delivered hot water `°C`, converted
+            internally to kelvin via C2K (stored as self.T_ref `K`).
             Defaults to 40.
         rescale_factor : float, optional
-            Dimensionless factor [-] multiplying the resampled data.
+            Dimensionless factor `-` multiplying the resampled data.
             Defaults to 1.0.
         **kwargs
             Additional arguments passed to TimeSeriesDemand (e.g.
@@ -482,14 +482,14 @@ class HotWaterDemand(TimeSeriesDemand):
         Compute and write the hot water mass and heat flows of this step.
 
         The theoretical hot-water mass flow is mdot = Qdot / (cp_w *
-        (T_ref - T_cold)) [kg/s], with Qdot the demanded power [kW] read from
+        (T_ref - T_cold)) `kg/s`, with Qdot the demanded power `kW` read from
         the resampled time series at state.time_id, cp_w = WATER.cp
-        [kJ/(kg·K)], T_ref [K] the reference temperature and T_cold [K] the
+        [kJ/(kg·K)], T_ref `K` the reference temperature and T_cold `K` the
         cold-water temperature from state.environmental_data. If the port
-        temperature T_hot [K] is above T_ref, the actual mass flow is reduced
+        temperature T_hot `K` is above T_ref, the actual mass flow is reduced
         to mdot * (T_ref - T_cold) / (T_hot - T_cold). The port flows are then
-        set to flows['mass'] = mdot [kg/s] and flows['heat'] = mdot * cp_w *
-        T_hot [kW], both positive (flows are positive when they ENTER the
+        set to flows['mass'] = mdot `kg/s` and flows['heat'] = mdot * cp_w *
+        T_hot `kW`, both positive (flows are positive when they ENTER the
         component, i.e. hot water drawn by the demand). action is not used.
         """
         T_cold_water = state.environmental_data.temperature_cold_water
@@ -534,12 +534,12 @@ class HotWaterDemand(TimeSeriesDemand):
         profile_name : str
             Column of the data file to use as the profile: 'S', 'M' or 'L'.
         reference_temperature : float, optional
-            Reference temperature of the delivered hot water [°C], converted
+            Reference temperature of the delivered hot water `°C`, converted
             to kelvin via C2K. Defaults to 40.
         var_unit : str, optional
             Unit of the profile data. Defaults to "kWh".
         rescale_factor : float, optional
-            Dimensionless factor [-] multiplying the resampled data.
+            Dimensionless factor `-` multiplying the resampled data.
             Defaults to 1.0.
         **kwargs
             Additional arguments passed to HotWaterDemand (e.g.
@@ -575,7 +575,7 @@ class IEAHotWaterDemand(HotWaterDemand):
     name : str
         Name of the component.
     reference_temperature : float, optional
-        Reference temperature of the delivered hot water [°C], converted to
+        Reference temperature of the delivered hot water `°C`, converted to
         kelvin via C2K. Defaults to 40.
     profile_name : str, optional
         IEA profile column to use: 'S', 'M' or 'L'. Defaults to 'M'.
