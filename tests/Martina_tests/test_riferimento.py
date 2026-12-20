@@ -4,7 +4,7 @@ import pytest
 from energy_system_control.components.explicit_components.demands import HotWaterDemand, ElectricityDemand, CookingDemand
 from energy_system_control.components.explicit_components.pv_panels import PVpanelFromPVGIS
 from energy_system_control.components.controlled_components.heat_pumps import HeatPump
-from energy_system_control.components.controlled_components.other_heat_sources import GasBoiler, GasStove
+from energy_system_control.components.controlled_components.other_heat_sources import GasBoiler, GasStove, ResistanceHeater
 from energy_system_control.components.composite_components.inverters import Inverter
 from energy_system_control.components.base import ImplicitComponent
 from energy_system_control.components.grids.grids import ElectricityGrid, GasGrid, Grid
@@ -44,28 +44,30 @@ class BoilerController(Controller):
 def test_gas_only():
 
     components = [GasGrid(name="gas_grid_boiler", utility_type="gas"),GasGrid(name="gas_grid_stove", utility_type="fuel"),
-                  GasBoiler(name="gas_boiler",efficiency=0.9,max_power=5.0,source_type="gas"),
+                  ResistanceHeater(name="resistance_heater", Qdot_max=3.0, efficiency=1.0),
                   esc.HotWaterStorage(name="hot_water_storage",max_temperature=80,tank_volume=200,T_0=45,convection_coefficient_losses=0.0),
                   GasStove(name="gas_stove",efficiency=0.9,max_power=0.567),esc.ColdWaterGrid(name="water_grid",utility_type="fluid"),
                   ElectricityGrid(name="electricity_grid",cost_of_electricity_purchased=0.25,value_of_electricity_sold=0.10),
                   HotWaterDemand.from_dataframe(name="hot_water_demand",df=df,column_name="dhw",time_alignment="datetime",var_type="power",var_unit="kW",reference_temperature=40),
                   CookingDemand.from_dataframe(name="cooking_demand",df=df,column_name="cooking",time_alignment="datetime",var_type="power", var_unit="kW"),
                   ElectricityDemand.from_dataframe( name="electricity_demand",df=df,column_name="electricity", time_alignment="datetime", var_type="power",var_unit="kW"),
-                  Bus(name="heat_bus",ports_info={"heat_bus_heat_input_port_0": "heat","heat_bus_heat_output_port": "heat"})]
+                  Bus(name="heat_bus",ports_info={"heat_bus_heat_input_port_0": "heat","heat_bus_heat_output_port": "heat"}),
+                  Bus(name="electricity_bus",ports_info={"electricity_bus_electricity_input_port_0": "electricity", "electricity_bus_electricity_input_port_1": "electricity","electricity_bus_electricity_output_port": "electricity"})]
 
     controllers = [BoilerController(name="boiler_controller",controlled_components=["gas_boiler"],sensors={'dhw_demand':'dhw_demand_sensor'})]
 
     sensors = [esc.PowerSensor('dhw_demand_sensor','hot_water_demand_fluid_port','fluid'),
                esc.TankTemperatureSensor('hot_water_storage_sensor','hot_water_storage')]
 
-    connections = [("gas_grid_boiler_fuel_port", "gas_boiler_fuel_input_port"),
-                    ("gas_boiler_heat_output_port","hot_water_storage_main_heat_input_port"),
-                    ("hot_water_storage_hot_water_output_port", "hot_water_demand_fluid_port"),
-                    ("hot_water_storage_cold_water_input_port","water_grid_fluid_port"),
-                    ("gas_grid_stove_fuel_port", "gas_stove_fuel_input_port"),
-                    ("gas_stove_heat_output_port","heat_bus_heat_input_port_0"),
-                    ("heat_bus_heat_output_port","cooking_demand_heat_port"),
-                    ("electricity_grid_electricity_port","electricity_demand_electricity_port")]
+    connections = [("electricity_grid_electricity_port","electricity_bus_electricity_input_port_0"),
+                   ("electricity_bus_electricity_input_port_1","resistance_heater_electricity_input_port"),
+                   ("electricity_bus_electricity_output_port","electricity_demand_electricity_port"),
+                   ("resistance_heater_heat_output_port", "hot_water_storage_main_heat_input_port"),
+                   ("hot_water_storage_hot_water_output_port", "hot_water_demand_fluid_port"),
+                   ("hot_water_storage_cold_water_input_port","water_grid_fluid_port"),
+                   ("gas_grid_stove_fuel_port", "gas_stove_fuel_input_port"),
+                   ("gas_stove_heat_output_port","heat_bus_heat_input_port_0"),
+                   ("heat_bus_heat_output_port","cooking_demand_heat_port"),]
 
     env = esc.Environment(components=components,controllers=controllers,sensors=sensors,connections=connections)
 
@@ -84,7 +86,6 @@ def test_gas_only():
     print('Simulazione completata, yey!')
 
     assert df_ports is not None
-
 
 if __name__ == "__main__":
     test_gas_only()

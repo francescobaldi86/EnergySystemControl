@@ -3,13 +3,13 @@ import energy_system_control as esc
 import pytest
 from energy_system_control.components.explicit_components.demands import HotWaterDemand, ElectricityDemand, CookingDemand
 from energy_system_control.components.explicit_components.pv_panels import PVpanelFromPVGIS
+from energy_system_control.components.explicit_components.producers import AnaerobicDigesterFromData
 from energy_system_control.components.controlled_components.heat_pumps import HeatPump
-from energy_system_control.components.controlled_components.other_heat_sources import InductionStove, GasStove
+from energy_system_control.components.controlled_components.other_heat_sources import GasStove, InductionStove
+from energy_system_control.components.storage_units.biogas_storage import BiogasStorage
 from energy_system_control.components.composite_components.inverters import Inverter
 from energy_system_control.components.base import ImplicitComponent
 from energy_system_control.components.grids.grids import ElectricityGrid, GasGrid, Grid
-from energy_system_control.components.explicit_components.producers import AnaerobicDigesterFromData
-from energy_system_control.components.storage_units.biogas_storage import BiogasStorage
 from energy_system_control.components.base import Bus
 from energy_system_control.controllers.base import Controller
 from energy_system_control.io.data_provider import CustomEnvironmentalProvider
@@ -69,9 +69,9 @@ def test_caso_tutto_elettrico():
         esc.HotWaterStorage(name = 'hot_water_storage', max_temperature = 80, tank_volume = 200, T_0 = 45, convection_coefficient_losses = 0.0),
         InductionStove(name="induction_stove",efficiency=0.9,max_power=2.0,source_type="electricity"),
         # HeatExchanger(name="heat_exchanger",outlet_temperature=45),
-        HotWaterDemand.from_iea(name="hot_water_demand",reference_temperature=40, profile_name = 'M'),
-        CookingDemand.from_value(name="cooking_demand",value=500/8760, var_type='power', var_unit = 'kW'),
-        ElectricityDemand.from_value(name="electricity_demand",value=2000/8760, var_type='power', var_unit = 'kW'),
+        HotWaterDemand.from_dataframe(name="hot_water_demand",df=df,column_name="dhw", time_alignment="datetime",var_type="power",var_unit="kW",reference_temperature=40),
+        CookingDemand.from_dataframe(name="cooking_demand",df=df,column_name="cooking", time_alignment="datetime",var_type="power",var_unit="kW"),
+        ElectricityDemand.from_dataframe(name="electricity_demand",df=df,column_name="electricity", time_alignment="datetime",var_type="power",var_unit="kW"),
         Inverter(name = 'inverter', number_of_ac_output_ports = 3),
         esc.ColdWaterGrid(name = 'water_grid', utility_type = 'fluid'),
         ElectricityGrid(name="electricity_grid",cost_of_electricity_purchased=0.25,value_of_electricity_sold=0.10)]
@@ -105,8 +105,8 @@ def test_caso_tutto_elettrico():
   
     assert df_ports is not None
 
-#if __name__ == "__main__":
-    #test_caso_tutto_elettrico()
+if __name__ == "__main__":
+    test_caso_tutto_elettrico()
 
 class CookingStoveController(Controller):
 
@@ -149,6 +149,89 @@ class CookingStoveController(Controller):
             'gas_stove': gas_power
         }
 
+
+
+class CookingStoveControllerWithBandwidth(Controller):
+
+    def __init__(self, name, controlled_components, sensors, methane_source,pv_min_power=1.0, biogas_min_soc=0.219, 
+                 biogas_max_soc=0.30,induction_max_power=0.76, biogas_max_power=0.6,gas_max_power=0.567):
+
+        super().__init__(name=name,controlled_components=controlled_components,sensors=sensors)
+
+        self.methane_source = methane_source
+        self.pv_min_power = pv_min_power
+
+        self.biogas_min_soc = biogas_min_soc
+        self.biogas_max_soc = biogas_max_soc
+
+        self.induction_max_power = induction_max_power
+        self.biogas_max_power = biogas_max_power
+        self.gas_max_power = gas_max_power
+
+        self.biogas_enabled = None
+        self.selected_stove = None
+
+    def _compute_action(self, state):
+
+        pv_power = self.obs['PV_power']
+        biogas_soc = self.obs['biogas_SOC']
+        methane_fraction = self.methane_source.methane_fraction
+        cooking_demand = abs(self.obs['cooking_demand'])
+
+        if methane_fraction is None or methane_fraction <= 0:
+            biogas_min_soc = self.biogas_min_soc
+        else:
+            biogas_min_soc = 1.18 / (methane_fraction * 9.97 * 0.9)
+
+        if self.biogas_enabled is None:
+            self.biogas_enabled = biogas_soc >= self.biogas_max_soc
+
+        if biogas_soc <= biogas_min_soc:
+            self.biogas_enabled = False
+        elif biogas_soc >= self.biogas_max_soc:
+            self.biogas_enabled = True
+
+        action = {'induction_stove': 0.0,'biogas_stove': 0.0,'gas_stove': 0.0}
+
+        if cooking_demand <= 1e-9:
+            self.selected_stove = None
+            return action
+
+        if self.selected_stove is None:
+
+            if pv_power >= self.pv_min_power:
+                self.selected_stove = 'induction_stove'
+
+            elif self.biogas_enabled:
+                self.selected_stove = 'biogas_stove'
+
+            else:
+                self.selected_stove = 'gas_stove'
+
+        # Mantengo il fornello selezionato
+        if self.selected_stove == 'induction_stove':
+            action['induction_stove'] = min(cooking_demand, self.induction_max_power)
+
+        elif self.selected_stove == 'biogas_stove':
+            action['biogas_stove'] = min(cooking_demand, self.biogas_max_power)
+
+        elif self.selected_stove == 'gas_stove':
+            action['gas_stove'] = min(cooking_demand, self.gas_max_power)
+
+        return action
+
+    def check_dynamic_limitations(self, state, action):
+
+        action = super().check_dynamic_limitations(state, action)
+
+        active_stoves = [stove for stove, power in action.items()
+            if power > 1e-9]
+
+        if len(active_stoves) > 1:
+            raise RuntimeError(f"Più fornelli attivi: {active_stoves}")
+
+        return action
+
 class CustomEnvironmentalProviderAdapter:
 
     def __init__(self, provider):
@@ -158,11 +241,7 @@ class CustomEnvironmentalProviderAdapter:
 
         from energy_system_control.core.base_environment import InitContext
 
-        ctx = InitContext(
-            environment=None,
-            state=state,
-            config=cfg
-        )
+        ctx = InitContext(environment=None,state=state,config=cfg)
 
         self.provider.initialize(ctx)
 
@@ -170,9 +249,9 @@ class CustomEnvironmentalProviderAdapter:
         return getattr(self.provider, name)
            
 def test_3_fornelli():
-
+    anaerobic_digester=AnaerobicDigesterFromData(name="anaerobic_digester",data_path=str(DATA_DIR),filename="biogas_data_simulated_Lampedusa.csv", time_alignment="yearly")
     components = [PVpanelFromPVGIS(name="pv_panel", installed_power=6.0, latitude=35.50, longitude=12.60, tilt=30, azimuth=0, loss=14, years=[2023], time_alignment="yearly"),
-                  AnaerobicDigesterFromData(name="anaerobic_digester",data_path=str(DATA_DIR),filename="biogas_data_simulated_Lampedusa.csv", time_alignment="yearly"),
+                  anaerobic_digester,
                   BiogasStorage(name="biogas_storage",capacity=1.0,initial_soc=0.5,initial_methane_fraction=0.6),
                   esc.HeatPumpLorentzEfficiency(name="heat_pump",COP_design=2.6,Qdot_design=1.0, T_air_design=7,T_water_design=53),
                   esc.HotWaterStorage(name = 'hot_water_storage', max_temperature = 80, tank_volume = 200, T_0 = 45, convection_coefficient_losses = 0.0),
@@ -192,8 +271,8 @@ def test_3_fornelli():
                 
 
     controllers = [esc.HeaterControllerWithBandwidth('heat_pump_controller', 'heat_pump', 'hot_water_storage_sensor', 40.0, 5.0),
-                   CookingStoveController(name='cooking_stove_controller',controlled_components=['induction_stove','biogas_stove','gas_stove'],
-                                          sensors={'PV_power': 'PV_power_sensor','biogas_SOC': 'biogas_storage_SOC_sensor', 'cooking_demand': 'cooking_demand_sensor'})]
+                   CookingStoveControllerWithBandwidth(name='cooking_stove_controller',controlled_components=['induction_stove','biogas_stove','gas_stove'],
+                                                       sensors={'PV_power': 'PV_power_sensor','biogas_SOC': 'biogas_storage_SOC_sensor', 'cooking_demand': 'cooking_demand_sensor'}, methane_source=anaerobic_digester)]
     sensors = [esc.TankTemperatureSensor('hot_water_storage_sensor', 'hot_water_storage'),
                esc.PowerSensor('PV_power_sensor', 'inverter_PV_input_port_0', 'electricity'),
                esc.PowerSensor('grid_power_sensor', 'inverter_grid_input_port', 'electricity'),
@@ -255,6 +334,7 @@ def test_3_fornelli():
     results = sim.run()
 
     df_ports, df_controllers, df_sensors = results.to_dataframe()
+
     from grafici import generate_seasonal_plots
 
     generate_seasonal_plots(df_ports, df_sensors)
