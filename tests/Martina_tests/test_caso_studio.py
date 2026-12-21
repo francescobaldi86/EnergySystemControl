@@ -105,8 +105,8 @@ def test_caso_tutto_elettrico():
   
     assert df_ports is not None
 
-if __name__ == "__main__":
-    test_caso_tutto_elettrico()
+# if __name__ == "__main__":
+#     test_caso_tutto_elettrico()
 
 class CookingStoveController(Controller):
 
@@ -153,15 +153,17 @@ class CookingStoveController(Controller):
 
 class CookingStoveControllerWithBandwidth(Controller):
 
-    def __init__(self, name, controlled_components, sensors, methane_source,pv_min_power=1.0, biogas_min_soc=0.219, 
-                 biogas_max_soc=0.30,induction_max_power=0.76, biogas_max_power=0.6,gas_max_power=0.567):
+    def __init__(self, name, controlled_components, sensors, methane_source,pv_min_power=1.0, biogas_min_soc: float | None =None, 
+                 biogas_max_soc=0.30,induction_max_power=0.76, biogas_max_power=0.6,gas_max_power=0.567, 
+                 max_cooking_demand_episode: float = 1.18, reference_min_methane_fraction: float = 0.4, biogas_stove_reference_efficiency: float = 0.9):
 
         super().__init__(name=name,controlled_components=controlled_components,sensors=sensors)
 
+        LHV_methane_kWh = 9.97
         self.methane_source = methane_source
         self.pv_min_power = pv_min_power
 
-        self.biogas_min_soc = biogas_min_soc
+        self.biogas_min_soc = biogas_min_soc if biogas_min_soc is not None else max_cooking_demand_episode / (reference_min_methane_fraction * LHV_methane_kWh * biogas_stove_reference_efficiency)
         self.biogas_max_soc = biogas_max_soc
 
         self.induction_max_power = induction_max_power
@@ -171,22 +173,17 @@ class CookingStoveControllerWithBandwidth(Controller):
         self.biogas_enabled = None
         self.selected_stove = None
 
+
     def _compute_action(self, state):
 
         pv_power = self.obs['PV_power']
         biogas_soc = self.obs['biogas_SOC']
-        methane_fraction = self.methane_source.methane_fraction
         cooking_demand = abs(self.obs['cooking_demand'])
-
-        if methane_fraction is None or methane_fraction <= 0:
-            biogas_min_soc = self.biogas_min_soc
-        else:
-            biogas_min_soc = 1.18 / (methane_fraction * 9.97 * 0.9)
 
         if self.biogas_enabled is None:
             self.biogas_enabled = biogas_soc >= self.biogas_max_soc
 
-        if biogas_soc <= biogas_min_soc:
+        if biogas_soc <= self.biogas_min_soc:
             self.biogas_enabled = False
         elif biogas_soc >= self.biogas_max_soc:
             self.biogas_enabled = True
@@ -343,4 +340,5 @@ def test_3_fornelli():
     assert df_ports is not None
  
 if __name__ == "__main__":
-    test_3_fornelli()                  
+    test_caso_tutto_elettrico()
+    # test_3_fornelli()           

@@ -81,10 +81,12 @@ class InductionStove(HeatSource):
         return self.efficiency
 
     def step(self, state, action):
-        heat_output = action
-        if heat_output > self.max_power:
-            raise ValueError(f'The required heat output is larger than the maximum output that the gas stove can provide')
-        self.ports[self.heat_output_port_name].flows["heat"] = -heat_output
+        if action is None:
+            heat_output = self.ports[self.heat_output_port_name].flows["heat"]
+        else:
+            heat_output = action
+        self.ports[self.heat_output_port_name].flows["heat"] = -min(self.max_power, -heat_output)
+        
         power_input_port = self.ports[self.power_input_port_name]
         efficiency = self.get_efficiency()
         power_input_port.flows["electricity"] = heat_output / efficiency
@@ -107,7 +109,10 @@ class GasStove(HeatSource):
         return self.efficiency
 
     def step(self, state, action):
-        heat_output = action
+        if action is None:
+            heat_output = self.ports[self.heat_output_port_name].flows["heat"]
+        else:
+            heat_output = action
         if heat_output > self.max_power:
             raise ValueError(f'The required heat output is larger than the maximum output that the gas stove can provide')
         self.ports[self.heat_output_port_name].flows["heat"] = -heat_output
